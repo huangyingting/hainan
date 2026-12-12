@@ -30,6 +30,8 @@
 │   └── points.csv                       # 地图点位导出表
 ├── docs/
 │   └── itinerary.md                     # 完整书面行程文档
+├── exports/
+│   └── daily-cards/                     # 15 天手机长图（day-01.png ~ day-15.png，适合微信分享/手机相册保存）
 └── .github/workflows/
     └── deploy-pages.yml                 # GitHub Actions 自动部署工作流
 ```
