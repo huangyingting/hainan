@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>海南东线 · 十五日家庭自驾手册</title>
+<meta name="theme-color" content="#172726">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="海南自驾">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+
+<header id="topbar">
+  <div class="brand">
+    <div class="brand-mark"><svg class="ico-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></div>
+    <div class="brand-text">
+      <h1>海南东线 · 十五日自驾手册</h1>
+      <p>2027.01.02 — 01.16 · 三位长辈与一位成人</p>
+    </div>
+  </div>
+  <nav class="desktop-nav">
+    <button class="nav-tab active" data-tab="today"><svg class="ico-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="6.34" y2="17.66"/><line x1="17.66" y1="6.34" x2="19.07" y2="4.93"/></svg><span>今天</span></button>
+    <button class="nav-tab" data-tab="map"><svg class="ico-svg" viewBox="0 0 24 24"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg><span>全景地图</span></button>
+    <button class="nav-tab" data-tab="itinerary"><svg class="ico-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span>每日行程</span></button>
+    <button class="nav-tab" data-tab="scenic"><svg class="ico-svg" viewBox="0 0 24 24"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg><span>景区与停车</span></button>
+    <button class="nav-tab" data-tab="budget"><svg class="ico-svg" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg><span>预算与住宿</span></button>
+    <button class="nav-tab" data-tab="checklist"><svg class="ico-svg" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><span>应急与清单</span></button>
+  </nav>
+  <button id="elder-btn" class="elder-toggle" title="切换大字关怀模式">Aa 大字</button>
+</header>
+
+<!-- TAB 0: TODAY -->
+<section id="panel-today" class="tab-panel active">
+  <div class="scroll-panel">
+    <div class="container">
+      <div class="day-strip" id="today-strip"></div>
+      <div class="status-note" id="today-status"></div>
+      <div class="hero-banner today-hero" id="today-hero"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">今天怎么安排</span>
+          <span class="pill" id="today-sun"></span>
+        </div>
+        <div class="day-overview">
+          <div id="today-route-map"></div>
+          <div>
+            <div class="loc-line">时间段仅供参考，请根据天气、体力和现场情况调整。</div>
+            <div id="today-timeline"></div>
+          </div>
+        </div>
+        <div class="callout" id="today-bring"></div>
+        <div class="callout rain" id="today-rain"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">今天要去的地方</span>
+          <button class="btn-primary btn-outline" id="today-map-btn"></button>
+        </div>
+        <div id="today-guides" class="today-guides"></div>
+        <div id="today-places"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">身边找一找</span>
+          <button class="btn-primary" id="locate-btn"></button>
+        </div>
+        <div class="loc-line" id="loc-line">点「用我的位置」后，会显示各地点离你多远，并找出最近的医院和计划补给点；不点也可以直接用高德搜附近。</div>
+        <div class="quick-grid" id="quick-grid"></div>
+        <div id="nearby-list" style="margin-top:10px;"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TAB 1: MAP -->
+<section id="panel-map" class="tab-panel">
+  <div id="sidebar">
+    <div id="controls">
+      <div class="filter-scroll">
+        <button class="filter-btn active" data-type="ALL">全部</button>
+        <button class="filter-btn" data-type="取车点">取车点</button>
+        <button class="filter-btn" data-type="还车点">还车点</button>
+        <button class="filter-btn" data-type="景点">景点</button>
+        <button class="filter-btn" data-type="200-300档酒店">200-300档</button>
+        <button class="filter-btn" data-type="300-500档酒店">300-500档</button>
+        <button class="filter-btn" data-type="美食小吃">小吃</button>
+        <button class="filter-btn" data-type="超市补给">超市</button>
+        <button class="filter-btn" data-type="雨天室内">雨天室内</button>
+        <button class="filter-btn" data-type="备选">备选</button>
+      </div>
+      <select id="day-select">
+        <option value="ALL">全部十五天（1月2日 — 1月16日，含机动日）</option>
+      </select>
+    </div>
+    <div id="list"></div>
+  </div>
+  <div id="map"></div>
+  <button id="mobile-map-toggle"><svg class="ico-svg" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span>查看地点列表</span></button>
+</section>
+
+<!-- TAB 2: ITINERARY -->
+<section id="panel-itinerary" class="tab-panel">
+  <div class="scroll-panel">
+    <div class="container">
+      <div class="hero-banner">
+        <div class="hero-kicker">HAINAN EAST COAST · 15 DAYS</div>
+        <h2>十五日慢游：1月15日海口留白，16日计划返程</h2>
+        <p>每日仅排一处核心景点，下午早入住、不赶夜路。一月海南日落约 <strong>18:05—18:15</strong>，南海博物馆排在 1 月 12 日周二，通常开放，具体以馆方公告为准。</p>
+        <p>从 1 月 2 日起算，1 月 16 日是第 15 天。若火车票是 <strong>1 月 15 日</strong>，则海口只住两晚，1 月 14 日改为机动，不订景点；15 日直接还车乘火车。</p>
+        <div class="stat-row">
+          <span class="stat-chip">三亚进 · 海口出</span>
+          <span class="stat-chip">五处顺路日落</span>
+          <span class="stat-chip">每日雨天备选</span>
+          <span class="stat-chip">含餐食与干粮提示</span>
+        </div>
+      </div>
+      <div class="day-jump-bar" id="day-jump-bar"></div>
+      <div id="itinerary-cards"></div>
+    </div>
+  </div>
+</section>
+
+<!-- TAB 3: SCENIC & PARKING -->
+<section id="panel-scenic" class="tab-panel">
+  <div class="scroll-panel">
+    <div class="container">
+      <div class="hero-banner">
+        <div class="hero-kicker">SCENIC GUIDES &amp; PARKING</div>
+        <h2>取还车地址与全线停车场</h2>
+        <p>园内导览图和周边导航地图是两回事：下方注明了已找到的导览资料；没找到的，建议入园时询问工作人员。门票和优惠政策请出发前向景区确认。</p>
+        <p id="offline-map-status">每日路线截图和景区导览图均有本地图片；使用网站时请先联网打开并等待离线准备完成。</p>
+        <p>停车资料查询于2026-12-09。已查到独立停车坐标的链接直接导航，其余标为“高德选点导航”，须按地址核对车行入口；不再用景点中心坐标冒充停车场。</p>
+      </div>
+      <div id="rental-list"></div>
+      <div class="callout"><strong>免费停车：</strong>海南省博物馆官网明确提供免费室外停车场；南海博物馆为游客免费停车线索，须向馆方确认；香水湾假日酒店仅住客免费。<br><strong>仙人掌酒店旧址：</strong>已保留你提供的免费线索，但旧址有拆改信息，当前开放和免费均未核实。先确认再去，不进入围挡；未确认就用亚龙湾中心广场沙滩停车场。</div>
+      <div class="card">
+        <div class="card-head"><span class="card-title">离线园内导览图</span></div>
+        <p>点击景点展开图片，再点图片查看原图并放大。部分地图较旧，路线、设施及开放情况以现场为准。</p>
+        <div id="offline-guide-maps"></div>
+      </div>
+      <div id="scenic-cards"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title" id="parking-count">全线景点与备选点停车地址</span>
+          <span class="pill">独立停车目的地</span>
+        </div>
+        <div id="parking-list"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TAB 4: BUDGET & HOTELS -->
+<section id="panel-budget" class="tab-panel">
+  <div class="scroll-panel">
+    <div class="container">
+      <div class="hero-banner">
+        <div class="hero-kicker">BUDGET &amp; ACCOMMODATION</div>
+        <h2>费用预算与全线双档住宿</h2>
+        <p>按四人、两间房、租车 2,000 元（三亚取车、海口站还车）、无异地还车费测算，不含去程机票及海口站返程火车票。预算及酒店价格为历史参考，请按各站入住、退房日期核对两间房的房态、价格和停车政策。</p>
+        <p>海口酒店按 1 月 13 日入住、16 日退房查价。日期是规划假设，不会更改订单；先核对火车票及还车日期、延租报价，再决定是否订第三晚。</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">13—15 天费用明细（200—300 档住宿）</span>
+          <span class="pill warm">升级300-500档约增 3,300—3,700 元</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>项目</th><th class="num">13天12晚</th><th class="num">14天13晚</th><th class="num">15天14晚</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>住宿（2间房）</td><td class="num">4,800—7,200</td><td class="num">5,200—7,800</td><td class="num">5,600—8,400</td><td>200—300元/间/晚</td></tr>
+              <tr><td>租车及保障</td><td class="num">2,000</td><td class="num">2,000</td><td class="num">2,000</td><td>优先5座油车/混动SUV</td></tr>
+              <tr><td>油费与停车</td><td class="num">600—1,000</td><td class="num">650—1,100</td><td class="num">700—1,200</td><td>高速免费，无异地还车费</td></tr>
+              <tr><td>餐饮（4人）</td><td class="num">3,250—4,650</td><td class="num">3,500—5,000</td><td class="num">3,750—5,400</td><td>家常菜+小吃/老爸茶</td></tr>
+              <tr><td>门票与观光车</td><td class="num">800—1,800</td><td class="num">800—1,800</td><td class="num">800—2,000</td><td>65+免公办首道门票</td></tr>
+              <tr><td>水果/药/杂项</td><td class="num">500—900</td><td class="num">500—1,000</td><td class="num">500—1,100</td><td>整箱水、牛奶、水果</td></tr>
+              <tr class="total-row"><th>合计（不含机票及火车票）</th><th class="num">11,950—17,550</th><th class="num">12,650—18,700</th><th class="num">13,350—20,100</th><th>15天已含机动日；延租差额另计</th></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="hotel-cards"></div>
+    </div>
+  </div>
+</section>
+
+<!-- TAB 5: EMERGENCY & CHECKLIST -->
+<section id="panel-checklist" class="tab-panel">
+  <div class="scroll-panel">
+    <div class="container">
+      <div class="card" style="border-color:#e2c6c6;background:#fffcfc;">
+        <div class="card-head" style="border-bottom-color:#f2dede;">
+          <span class="card-title" style="color:var(--danger);">突发情况一键拨号（手机点数字直接呼叫）</span>
+          <span class="pill danger">急救 · 报警 · 维权</span>
+        </div>
+        <div class="grid-4" style="margin-bottom:16px;">
+          <a class="sos-tile" href="tel:120"><span class="sos-num">120</span><span class="sos-label">医疗急救</span></a>
+          <a class="sos-tile" href="tel:110"><span class="sos-num">110</span><span class="sos-label">报警 / 旅游警察</span></a>
+          <a class="sos-tile" href="tel:122"><span class="sos-num">122</span><span class="sos-label">交通事故 / 高速</span></a>
+          <a class="sos-tile" href="tel:089812345"><span class="sos-num" style="font-size:21px;">0898-12345</span><span class="sos-label">海南旅游投诉</span></a>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:18px;">
+          <div class="data-card" style="background:#fff;margin-bottom:0;">
+            <div class="data-card-main">
+              <strong>海南省旅游和文化广电体育厅</strong>
+              <div style="font-size:var(--fs-sm);color:var(--ink-soft);margin-top:4px;">海口市美兰区海府路 59 号省政府办公大楼<br>综合咨询：0898-65338105 ｜ 旅游投诉：0898-12345</div>
+            </div>
+          </div>
+          <div class="data-card" style="background:#fff;margin-bottom:0;">
+            <div class="data-card-main">
+              <strong>三亚市旅游和文化广电体育局</strong>
+              <div style="font-size:var(--fs-sm);color:var(--ink-soft);margin-top:4px;">三亚市吉阳区东岸一路旅文·三亚总部港 A2 栋 7-8 楼<br>电话：<a href="tel:089888272768" style="color:var(--primary);font-weight:700;">0898-88272768</a> ｜ 价格 12358 ｜ 微信搜「三亚放心游」</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="font-family:var(--font-serif);font-weight:700;margin-bottom:10px;color:var(--ink);">沿线 7 家 24 小时核心急诊医院（由南向北）</div>
+        <div id="hospital-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">行前打包清单（点击打勾，自动保存）</span>
+          <span class="pill">出发前逐项核对</span>
+        </div>
+        <div class="grid-2" id="checklist-grid"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><span class="card-title">自驾三次主力超市补给</span></div>
+          <div class="timeline-item"><span class="tl-tag">第 1 次</span><div class="tl-body"><strong>Day 1 崖州招商花园里商超</strong>（大车库好停）：买整箱矿泉水、常温奶、面包、水果、纸巾；市区可补逛<strong>三亚旺豪超市</strong>。</div></div>
+          <div class="timeline-item"><span class="tl-tag">第 2 次</span><div class="tl-body"><strong>Day 6 陵水英州农贸市场 &amp; 雅都荟</strong>：补水买水果；<strong>Day 9</strong> 游兴隆时顺手买咖啡。</div></div>
+          <div class="timeline-item"><span class="tl-tag">第 3 次</span><div class="tl-body"><strong>Day 11 文昌旺佳旺</strong>、<strong>Day 12 海口大润发/旺佳旺</strong>：一次买齐返程手信（椰子糖、咖啡、白胡椒）。</div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">带长辈自驾核心提醒</span></div>
+          <div class="timeline-item"><span class="tl-tag">穿衣</span><div class="tl-body">三亚 25℃，过牛岭到万宁、琼海、文昌、海口遇雨仅 14—18℃，备好开衫、防风薄羽绒与<strong>防滑运动鞋</strong>。</div></div>
+          <div class="timeline-item"><span class="tl-tag">开车</span><div class="tl-body">优先租油车/混动车；高速免费但油价贵；市区电动车多，转弯慢行；不把车开进老街窄巷。</div></div>
+          <div class="timeline-item"><span class="tl-tag">省力</span><div class="tl-body">南山、大小洞天、南海博物馆、海南省博物馆均可<strong>免费借轮椅</strong>；连住两晚时集中洗衣减负。</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MOBILE BOTTOM NAV -->
+<nav id="bottom-nav">
+  <button class="bnav-btn active" data-tab="today"><svg class="ico-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="6.34" y2="17.66"/><line x1="17.66" y1="6.34" x2="19.07" y2="4.93"/></svg><span>今天</span></button>
+  <button class="bnav-btn" data-tab="map"><svg class="ico-svg" viewBox="0 0 24 24"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg><span>地图</span></button>
+  <button class="bnav-btn" data-tab="itinerary"><svg class="ico-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span>行程</span></button>
+  <button class="bnav-btn" data-tab="scenic"><svg class="ico-svg" viewBox="0 0 24 24"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg><span>景区</span></button>
+  <button class="bnav-btn" data-more="1" data-tabs="budget checklist"><svg class="ico-svg" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg><span>更多</span></button>
+</nav>
+
+<div id="more-sheet" role="dialog" aria-label="更多">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <button class="sheet-item" data-go="checklist"><svg class="ico-svg" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>应急电话与医院<small>120 / 110 / 沿线急诊 · 行前打包清单</small></span></button>
+    <button class="sheet-item" data-go="budget"><svg class="ico-svg" viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-7h6v7"/></svg><span>预算与住宿<small>费用明细 · 每晚两档酒店</small></span></button>
+    <button class="sheet-item" data-go="elder"><svg class="ico-svg" viewBox="0 0 24 24"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg><span id="sheet-elder-label">切换大字<small>字号放大，方便长辈看</small></span></button>
+  </div>
+</div>
+
+<script src="assets/vendor/leaflet/leaflet.js"></script>
+<script src="assets/js/trip-data.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

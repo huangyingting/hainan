@@ -1,0 +1,885 @@
+const ICO_MAP = `<svg class="ico-svg" viewBox="0 0 24 24"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>`;
+const ICO_LIST = `<svg class="ico-svg" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`;
+const ICO_NAV = `<svg class="ico-svg" viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>`;
+const ICO_PHONE = `<svg class="ico-svg" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`;
+const ICO_ZOOM = `<svg class="ico-svg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>`;
+
+const elderBtn = document.getElementById('elder-btn');
+function setElder(on) {
+  document.body.classList.toggle('elder-mode', on);
+  localStorage.setItem('hainan_elder_mode', on ? '1' : '0');
+  elderBtn.textContent = on ? 'Aa 标准' : 'Aa 大字';
+  const sl = document.getElementById('sheet-elder-label');
+  if (sl) sl.innerHTML = (on ? '切换回标准字号' : '切换大字') + '<small>字号放大，方便长辈看</small>';
+}
+setElder(localStorage.getItem('hainan_elder_mode') === '1');
+elderBtn.addEventListener('click', () => setElder(!document.body.classList.contains('elder-mode')));
+
+let mapShown = false;
+function switchTab(tabName) {
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+  document.querySelectorAll('.bnav-btn').forEach(b => b.classList.toggle('active',
+    b.dataset.tab ? b.dataset.tab === tabName : (b.dataset.tabs || '').split(' ').includes(tabName)));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tabName));
+  if (tabName === 'map' && window._leafletMap) {
+    setTimeout(() => {
+      window._leafletMap.invalidateSize();
+      // 地图在隐藏状态下初始化时无法正确取景，首次显示时重新取景
+      if (!mapShown) { mapShown = true; renderMap(); }
+    }, 120);
+  }
+}
+const moreSheet = document.getElementById('more-sheet');
+document.querySelectorAll('.nav-tab, .bnav-btn').forEach(btn => btn.addEventListener('click', () => {
+  if (btn.dataset.more) moreSheet.classList.add('open');
+  else switchTab(btn.dataset.tab);
+}));
+moreSheet.addEventListener('click', e => {
+  const item = e.target.closest('.sheet-item');
+  if (item) {
+    if (item.dataset.go === 'elder') setElder(!document.body.classList.contains('elder-mode'));
+    else switchTab(item.dataset.go);
+  }
+  if (item || e.target === moreSheet) moreSheet.classList.remove('open');
+});
+
+const panelMap = document.getElementById('panel-map');
+const mobileToggle = document.getElementById('mobile-map-toggle');
+function setMobileListVisible(show) {
+  panelMap.classList.toggle('show-list', show);
+  mobileToggle.innerHTML = show ? (ICO_MAP + '<span>返回地图全屏</span>') : (ICO_LIST + '<span>查看地点列表</span>');
+  if (!show && window._leafletMap) setTimeout(() => window._leafletMap.invalidateSize(), 100);
+}
+mobileToggle.addEventListener('click', () => setMobileListVisible(!panelMap.classList.contains('show-list')));
+
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (window.innerWidth > 900 && panelMap.classList.contains('show-list')) {
+      setMobileListVisible(false);
+    }
+    if (panelMap.classList.contains('active') && window._leafletMap) {
+      window._leafletMap.invalidateSize();
+    }
+  }, 150);
+});
+
+function jumpToMapDay(dayNum) {
+  switchTab('map');
+  setMobileListVisible(false);
+  currentType = 'ALL';
+  currentDay = String(dayNum);
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.toggle('active', b.dataset.type === 'ALL'));
+  document.getElementById('day-select').value = String(dayNum);
+  renderMap();
+}
+
+function zoomToScenic(lat, lng) {
+  switchTab('map');
+  setMobileListVisible(false);
+  setTimeout(() => {
+    window._leafletMap.invalidateSize();
+    window._leafletMap.flyTo([lat, lng], 16, { duration: 0.7 });
+  }, 150);
+}
+
+const COLORS = {
+  "景点": "#1b2226", "200-300档酒店": "#4b6b68", "300-500档酒店": "#1c5550",
+  "美食小吃": "#8c5a2b", "超市补给": "#2f6134", "雨天室内": "#3d4f5f",
+  "备选": "#7c6a53", "机场": "#1c5550", "取车点": "#1c5550", "还车点": "#1c5550"
+};
+const gaodeRoad = L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+  subdomains: ['1', '2', '3', '4'], maxZoom: 18, attribution: '底图：高德地图'
+});
+const gaodeSat = L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', {
+  subdomains: ['1', '2', '3', '4'], maxZoom: 18, attribution: '卫星影像：高德地图'
+});
+const map = L.map('map', { center: [19.12, 110.05], zoom: 8, layers: [gaodeRoad] });
+window._leafletMap = map;
+L.control.layers({ "标准地图": gaodeRoad, "卫星影像": gaodeSat }).addTo(map);
+
+const legend = L.control({ position: 'bottomright' });
+legend.onAdd = function() {
+  const div = L.DomUtil.create('div', 'legend');
+  div.innerHTML = `
+    <div><span class="legend-dot" style="background:#1b2226"></span>核心景点（数字=天数）</div>
+    <div><span class="legend-dot" style="background:#4b6b68"></span>200-300档酒店（宿）</div>
+    <div><span class="legend-dot" style="background:#1c5550"></span>300-500档酒店（优）</div>
+    <div><span class="legend-dot" style="background:#8c5a2b"></span>当地小吃（食）</div>
+    <div><span class="legend-dot" style="background:#2f6134"></span>大型超市（补）</div>
+    <div><span class="legend-dot" style="background:#3d4f5f"></span>雨天室内（雨）</div>
+    <div><span class="legend-dot" style="background:#7c6a53"></span>备选 / 上岛</div>
+    <div><span class="legend-dot" style="background:#1c5550"></span>神州取车（取）/ 还车（还）</div>
+  `;
+  return div;
+};
+legend.addTo(map);
+
+const daySelect = document.getElementById('day-select');
+for (const { day: d } of DAILY_GUIDES) {
+  const opt = document.createElement('option');
+  opt.value = String(d);
+  opt.textContent = `Day ${d} (${DAY_META[d].date}) · ${DAY_META[d].title}`;
+  daySelect.appendChild(opt);
+}
+
+let currentType = 'ALL';
+let currentDay = 'ALL';
+const markerLayer = L.layerGroup().addTo(map);
+const routeLayer = L.layerGroup().addTo(map);
+
+function parkingForPoint(id) {
+  return PARKING_TABLE.filter(pk => pk.point_ids.includes(id));
+}
+
+function parkingDetails(records) {
+  return records.map(pk => `
+    <div class="parking-info">
+      <strong>停车场：${pk.park}</strong>
+      <div>地址：${pk.addr}</div>
+      <div>${pk.fee}</div>
+      <div><strong>核实状态：</strong>${pk.status}</div>
+      <div>${pk.tip}</div>
+      <div class="item-links">
+        <a class="chip-link primary" href="${pk.amap_nav_url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${pk.nav_label}</a>
+      </div>
+      <div class="parking-source">查询于${pk.checked} · ${pk.sources.map(s => `<a href="${s.url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${s.label}</a>`).join(' / ')}</div>
+    </div>`).join('');
+}
+
+function pointDetails(p) {
+  const rental = p.tel ? `
+    <div class="item-links">
+      <a class="chip-link" href="tel:${p.tel}" onclick="event.stopPropagation()">门店 ${p.tel}</a>
+      <a class="chip-link" href="tel:4006166666" onclick="event.stopPropagation()">神州客服</a>
+      <a class="chip-link" href="${p.source_url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${p.source_label}</a>
+    </div>` : '';
+  return rental + parkingDetails(parkingForPoint(p.id));
+}
+
+document.querySelector('.filter-btn[data-type="ALL"]').textContent = `全部 (${POINTS.length})`;
+
+function makeIcon(p) {
+  const bg = COLORS[p.type] || '#3d4f5f';
+  let label = p.day, special = false;
+  if (p.type === '200-300档酒店') { label = '宿'; special = true; }
+  else if (p.type === '300-500档酒店') { label = '优'; special = true; }
+  else if (p.type === '美食小吃') { label = '食'; special = true; }
+  else if (p.type === '超市补给') { label = '补'; special = true; }
+  else if (p.type === '雨天室内') { label = '雨'; special = true; }
+  else if (p.type === '取车点') { label = '取'; special = true; }
+  else if (p.type === '还车点') { label = '还'; special = true; }
+  return L.divIcon({
+    className: '',
+    html: `<div class="custom-pin ${special ? 'special-pin' : ''}" style="background:${bg}">${label}</div>`,
+    iconSize: special ? [29, 29] : [28, 28],
+    iconAnchor: special ? [14, 14] : [14, 14],
+    popupAnchor: [0, -15]
+  });
+}
+
+function renderMap() {
+  markerLayer.clearLayers();
+  routeLayer.clearLayers();
+  const listEl = document.getElementById('list');
+  listEl.innerHTML = '';
+
+  const guide = currentDay === 'ALL' ? null : DAILY_GUIDES[Number(currentDay) - 1];
+  const sharedStops = guide && new Set([...guide.spots, ...guide.foods, ...guide.supplies, ...guide.rainSpots].map(p => p.id));
+  const filtered = POINTS.filter(p => (currentType === 'ALL' || p.type === currentType) &&
+    (!guide || p.day === guide.day || sharedStops.has(p.id) ||
+      (guide.stay !== '返程' && p.type.endsWith('档酒店') && p.day === guide.hotelDay)));
+  const routePts = (guide ? guide.spots : POINTS).filter(p => ['机场', '取车点', '还车点', '景点'].includes(p.type));
+  if (routePts.length >= 2 && (currentType === 'ALL' || currentType === '景点')) {
+    L.polyline(routePts.map(p => [p.lat, p.lng]), { color: '#1c5550', weight: 3, opacity: 0.55, dashArray: '6, 6' }).addTo(routeLayer);
+  }
+
+  let lastDay = null;
+  const bounds = [];
+
+  filtered.forEach(p => {
+    const zOff = p.type === '300-500档酒店' ? 450 : (p.type === '200-300档酒店' ? 400 : (p.type === '美食小吃' ? 300 : 150));
+    const m = L.marker([p.lat, p.lng], { icon: makeIcon(p), zIndexOffset: zOff }).addTo(markerLayer);
+    const extraMeta = p.price ? `<div><strong>历史参考价：</strong>${p.price} · ${p.rating}，新日期请重新查询</div>` : '';
+    const ctripBtn = p.ctrip_url ? `<a class="popup-btn primary" href="${p.ctrip_url}" target="_blank" rel="noopener">携程预订</a>` : '';
+    m.bindPopup(`
+      <div class="popup-title">Day ${p.day} · ${p.name}</div>
+      <div class="popup-meta">
+        ${extraMeta}
+        <div><strong>地址：</strong>${p.addr}</div>
+        <div style="margin-top:4px;">${p.note}</div>
+        ${pointDetails(p)}
+      </div>
+      <div class="popup-actions">
+        ${ctripBtn}
+        <a class="popup-btn" href="${p.amap_nav_url}" target="_blank" rel="noopener">高德导航</a>
+      </div>
+    `, { maxWidth: 360, maxHeight: 360 });
+    bounds.push([p.lat, p.lng]);
+
+    const displayedDay = guide ? guide.day : p.day;
+    if (displayedDay !== lastDay) {
+      const dm = DAY_META[displayedDay];
+      const dh = document.createElement('div');
+      dh.className = 'day-header';
+      dh.innerHTML = `
+        <div class="day-header-top"><span>Day ${displayedDay} · ${dm.date}</span><span>${dm.title}</span></div>
+        <div class="day-sub">车程：${dm.drive} ｜ ${dm.sun}<br>${dm.meals}</div>
+      `;
+      listEl.appendChild(dh);
+      lastDay = displayedDay;
+    }
+
+    const item = document.createElement('div');
+    item.className = 'item';
+    const priceTag = p.price ? `<span class="price-tag">历史参考 ${p.price} · ${p.rating}</span>` : '';
+    const ctripLink = p.ctrip_url ? `<a class="chip-link primary" href="${p.ctrip_url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">携程详情</a>` : '';
+    item.innerHTML = `
+      <div class="item-top">
+        <span class="badge badge-${p.type}">${p.type}</span>
+        ${priceTag}
+        <span class="item-title">${p.name}</span>
+      </div>
+      <div class="item-note">地址：${p.addr}<br>${p.note}</div>
+      ${pointDetails(p)}
+      <div class="item-links">
+        ${ctripLink}
+        <a class="chip-link" href="${p.amap_nav_url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">高德导航</a>
+      </div>
+    `;
+    item.addEventListener('click', () => {
+      setMobileListVisible(false);
+      map.flyTo([p.lat, p.lng], 15, { duration: 0.6 });
+      setTimeout(() => m.openPopup(), 250);
+    });
+    listEl.appendChild(item);
+  });
+
+  if (bounds.length > 1) map.fitBounds(bounds, { padding: [36, 36] });
+  else if (bounds.length === 1) map.setView(bounds[0], 14);
+}
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentType = btn.dataset.type;
+    renderMap();
+  });
+});
+daySelect.addEventListener('change', () => { currentDay = daySelect.value; renderMap(); });
+renderMap();
+
+function dailyMapImage(day) {
+  return `assets/images/daily-maps/day-${String(day).padStart(2, '0')}.png`;
+}
+
+function dailyMapFigure(g) {
+  const image = dailyMapImage(g.day);
+  const label = g.day === 14 ? '机动日住宿片区图' : '当日路线图';
+  const note = g.day === 14 ? '仅示海口住宿片区，不是酒店定位。今天不设固定路线。'
+    : g.day === 13 ? '上午在 A 火山口和 B 市区文化线之间择一；傍晚回骑楼片区。'
+    : '数字表示游览顺序，字母是备选，住宿仅标片区。线路按路网估算，开车请用当天的停车场导航。';
+  return `<figure class="daily-map">
+    <a class="daily-map-original" href="${image}" target="_blank" rel="noopener">
+      <img src="${image}" width="480" height="397" loading="lazy" decoding="async" alt="第 ${g.day} 天${label}：${g.route}">
+      <span>放大查看${label} ↗</span>
+    </a>
+    <figcaption>${note}<br>底图：<a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者</a></figcaption>
+  </figure>`;
+}
+
+const jumpBar = document.getElementById('day-jump-bar');
+const itinEl = document.getElementById('itinerary-cards');
+DAILY_GUIDES.forEach(g => {
+  const pill = document.createElement('a');
+  pill.className = 'day-pill';
+  pill.href = '#day-card-' + g.day;
+  pill.textContent = `Day ${g.day} · ${g.date.split(' ')[0]}`;
+  jumpBar.appendChild(pill);
+
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.id = 'day-card-' + g.day;
+  card.innerHTML = `
+    <div class="card-head">
+      <div>
+        <div class="card-title">Day ${g.day}（${g.date}）· ${g.route}</div>
+        <div style="margin-top:6px;"><span class="pill">车程：${g.drive}</span></div>
+      </div>
+      <button class="btn-primary" onclick="jumpToMapDay(${g.day})">${ICO_MAP}<span>地图上看当天</span></button>
+    </div>
+    <div class="day-overview">
+      ${dailyMapFigure(g)}
+      <div>
+        <div class="timeline-item"><span class="tl-tag">上午</span><div class="tl-body">${g.morning}</div></div>
+        <div class="timeline-item"><span class="tl-tag">下午</span><div class="tl-body">${g.afternoon}</div></div>
+        <div class="timeline-item"><span class="tl-tag">日落</span><div class="tl-body">${g.sunset}</div></div>
+        <div class="timeline-item"><span class="tl-tag">餐饮</span><div class="tl-body">${g.meals}</div></div>
+        <div class="timeline-item"><span class="tl-tag">住宿</span><div class="tl-body">${g.stay}</div></div>
+      </div>
+    </div>
+    <div class="callout"><strong>自带食物与贴士：</strong>${g.bring}</div>
+    <div class="callout rain"><strong>下雨 / 大风备选：</strong>${g.rain}</div>
+  `;
+  itinEl.appendChild(card);
+});
+
+const scenicEl = document.getElementById('scenic-cards');
+document.getElementById('offline-guide-maps').innerHTML = Object.entries(SCENIC_MAPS)
+  .filter(([, info]) => info.image)
+  .map(([name, info]) => `<details class="guide-map" id="offline-map-${info.id}">
+    <summary>Day ${info.day} · ${name}</summary>
+    <div>${info.note}</div>
+    <a href="${info.image}" target="_blank" rel="noopener" aria-label="打开${name}原图，可放大"><img src="${info.image}" alt="${name}导览图，点击查看原图" loading="lazy"></a>
+    <a href="${info.image}" download>下载原图</a> · <a href="${info.url}" target="_blank" rel="noopener">查看来源（需联网）↗</a>
+  </details>`).join('');
+function openOfflineMap(id) {
+  switchTab('scenic');
+  const mapDetails = document.getElementById('offline-map-' + id);
+  mapDetails.open = true;
+  mapDetails.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+SCENIC_GUIDES.forEach((s, index) => {
+  const flowHtml = s.route_steps.map((st, i) => `<span class="step-node">${i+1}. ${st}</span>` + (i < s.route_steps.length - 1 ? '<span class="step-arrow">→</span>' : '')).join('');
+  const zoomBtn = s.lat ? `<button class="btn-primary btn-outline" onclick="zoomToScenic(${s.lat}, ${s.lng})">${ICO_ZOOM}<span>查看周边地图</span></button>` : '';
+  const parkingHtml = parkingDetails(s.parking_ids.map(id => PARKING_TABLE.find(pk => pk.id === id)));
+  const scenicMap = SCENIC_MAPS[s.name];
+  const mapRow = scenicMap
+    ? `<div class="timeline-item"><span class="tl-tag">导览图</span><div class="tl-body">${scenicMap.note}<br>${scenicMap.image ? `<button class="chip-link" onclick="openOfflineMap('${scenicMap.id}')">查看离线导览图</button>` : `<a href="${scenicMap.url}" target="_blank" rel="noopener">${scenicMap.label} ↗</a>`}</div></div>`
+    : `<div class="timeline-item"><span class="tl-tag">导览图</span><div class="tl-body">暂未找到可确认的园内导览图；可向游客中心询问最新地图或展厅分布。周边地图仅供查看位置，不是园内导览图。</div></div>`;
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.id = 'scenic-guide-' + index;
+  card.innerHTML = `
+    <div class="card-head">
+      <span class="card-title">${s.name}</span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <span class="pill">${s.day}</span>
+        <span class="pill warm">建议 ${s.duration}</span>
+      </div>
+    </div>
+    <div style="font-weight:700;font-size:var(--fs-sm);color:var(--ink);">长辈省力游览顺序</div>
+    <div class="route-flow">${flowHtml}</div>
+    ${s.intro ? `<div class="timeline-item"><span class="tl-tag">简介</span><div class="tl-body">${s.intro}</div></div>` : ''}
+    ${s.booking ? `<div class="timeline-item"><span class="tl-tag">预约</span><div class="tl-body">${s.booking}</div></div>` : ''}
+    <div class="timeline-item"><span class="tl-tag">门票</span><div class="tl-body">${s.ticket}</div></div>
+    <div class="timeline-item"><span class="tl-tag">轮椅</span><div class="tl-body">${s.wheelchair}</div></div>
+    <div class="timeline-item"><span class="tl-tag">停车</span><div class="tl-body">${parkingHtml}</div></div>
+    ${mapRow}
+    <div class="callout"><strong>实战提醒：</strong>${s.tips}</div>
+    <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">${zoomBtn}</div>
+  `;
+  scenicEl.appendChild(card);
+});
+
+const rentalList = document.getElementById('rental-list');
+POINTS.filter(p => p.type === '取车点' || p.type === '还车点').forEach(p => {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `
+    <div class="card-head"><span class="card-title">Day ${p.day} · ${p.name}</span><span class="pill">${p.type}</span></div>
+    <div><strong>地址：</strong>${p.addr}</div>
+    <div class="item-note">${p.note}</div>
+    ${pointDetails(p)}
+    <div class="item-links"><a class="chip-link primary" href="${p.amap_nav_url}" target="_blank" rel="noopener">导航神州${p.type}</a></div>
+  `;
+  rentalList.appendChild(card);
+});
+
+const parkList = document.getElementById('parking-list');
+document.getElementById('parking-count').textContent = `全线 ${PARKING_TABLE.length} 项停车方案与线索（含备选）`;
+PARKING_TABLE.forEach(pk => {
+  const row = document.createElement('div');
+  row.className = 'data-card';
+  row.innerHTML = `
+    <div class="data-card-main">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+        <span class="pill">${pk.day}</span>
+        <strong style="font-size:var(--fs-base);">${pk.spot}</strong>
+      </div>
+      ${parkingDetails([pk])}
+    </div>
+  `;
+  parkList.appendChild(row);
+});
+
+const hotelWrap = document.getElementById('hotel-cards');
+const stayDays = [1, 2, 4, 5, 6, 7, 8, 10, 11, 12];
+const stayLabels = {
+  1: "1/2—1/3（1晚）· 崖州 / 南山", 2: "1/3—1/5（2晚）· 三亚湾", 4: "1/5—1/6（1晚）· 亚龙湾",
+  5: "1/6—1/7（1晚）· 海棠湾", 6: "1/7—1/8（1晚）· 陵水清水湾", 7: "1/8—1/9（1晚）· 陵水香水湾",
+  8: "1/9—1/11（2晚）· 万宁石梅湾", 10: "1/11—1/12（1晚）· 琼海博鳌",
+  11: "1/12—1/13（1晚）· 文昌市区", 12: "1/13—1/16（3晚）· 海口市区"
+};
+stayDays.forEach(d => {
+  const t1 = POINTS.filter(p => p.day === d && p.type === '200-300档酒店');
+  const t2 = POINTS.filter(p => p.day === d && p.type === '300-500档酒店');
+  const renderTier = (arr) => arr.map(h => `
+    <div style="padding:10px 0;border-bottom:1px solid #ece7dc;">
+      <div style="font-weight:700;color:var(--ink);">${h.name}</div>
+      <div style="font-size:var(--fs-sm);color:var(--ink-soft);margin:3px 0 7px;">历史参考 ${h.price} · ${h.rating} · 停车政策待确认</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="chip-link primary" href="${h.ctrip_url}" target="_blank" rel="noopener">携程查实时房态</a>
+        <a class="chip-link" href="${h.amap_nav_url}" target="_blank" rel="noopener">高德导航</a>
+        <button class="chip-link pick-hotel" data-stay="${d}" data-id="${h.id}" style="cursor:pointer;font-family:inherit;"></button>
+      </div>
+    </div>
+  `).join('') || '<div style="color:var(--ink-mute);font-size:var(--fs-sm);">—</div>';
+
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.id = 'hotel-card-' + d;
+  card.innerHTML = `
+    <div class="card-head">
+      <span class="card-title">${stayLabels[d]}</span>
+      <button class="btn-primary btn-outline" onclick="jumpToMapDay(${d})">${ICO_MAP}<span>地图上看位置</span></button>
+    </div>
+    <div class="grid-2">
+      <div style="background:var(--surface-soft);border:1px solid var(--border);padding:15px;border-radius:10px;">
+        <div style="font-weight:700;color:var(--ink);margin-bottom:6px;padding-bottom:6px;border-bottom:2px solid var(--border-strong);">200—300 元经济舒适档</div>
+        ${renderTier(t1)}
+      </div>
+      <div style="background:var(--primary-soft);border:1px solid #cfe0dd;padding:15px;border-radius:10px;">
+        <div style="font-weight:700;color:var(--primary-dark);margin-bottom:6px;padding-bottom:6px;border-bottom:2px solid var(--primary);">300—500 元品质升级档</div>
+        ${renderTier(t2)}
+      </div>
+    </div>
+  `;
+  hotelWrap.appendChild(card);
+});
+
+const hospEl = document.getElementById('hospital-list');
+HOSPITALS.forEach(h => {
+  const telClean = h.tel.replace(/-/g, '');
+  const row = document.createElement('div');
+  row.className = 'data-card';
+  row.style.background = '#fff';
+  row.innerHTML = `
+    <div class="data-card-main">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+        <span class="pill danger">${h.seg}</span>
+        <span class="pill">${h.level}</span>
+      </div>
+      <div style="font-weight:700;font-size:var(--fs-base);">${h.name}</div>
+      <div style="font-size:var(--fs-sm);color:var(--ink-soft);margin-top:3px;">地址：${h.addr}</div>
+      <div style="font-size:var(--fs-sm);color:var(--ink-mute);margin-top:2px;">${h.note}</div>
+    </div>
+    <div class="data-card-actions">
+      <a class="btn-primary btn-call" href="tel:${telClean}">${ICO_PHONE}<span>${h.tel}</span></a>
+      <a class="btn-primary" href="${h.amap_nav}" target="_blank" rel="noopener">${ICO_NAV}<span>高德导航</span></a>
+    </div>
+  `;
+  hospEl.appendChild(row);
+});
+
+const ckGrid = document.getElementById('checklist-grid');
+const savedCk = JSON.parse(localStorage.getItem('hainan_trip_checklist_v1') || '{}');
+PACKING_CHECKLIST.forEach((group, gi) => {
+  const box = document.createElement('div');
+  box.style.background = 'var(--surface-soft)';
+  box.style.padding = '15px 16px';
+  box.style.borderRadius = '10px';
+  box.style.border = '1px solid var(--border)';
+  let itemsHtml = '';
+  group.items.forEach((txt, ii) => {
+    const key = `g${gi}_i${ii}`;
+    const checked = !!savedCk[key];
+    itemsHtml += `<label class="check-item ${checked ? 'done' : ''}"><input type="checkbox" data-key="${key}" ${checked ? 'checked' : ''}><span>${txt}</span></label>`;
+  });
+  box.innerHTML = `<div style="font-family:var(--font-serif);font-weight:700;color:var(--ink);margin-bottom:8px;">${group.cat}</div>${itemsHtml}`;
+  ckGrid.appendChild(box);
+});
+ckGrid.addEventListener('change', e => {
+  if (e.target.matches('input[type="checkbox"]')) {
+    const k = e.target.dataset.key;
+    savedCk[k] = e.target.checked;
+    localStorage.setItem('hainan_trip_checklist_v1', JSON.stringify(savedCk));
+    e.target.closest('.check-item').classList.toggle('done', e.target.checked);
+  }
+});
+
+/* ================= 今天 ================= */
+const TRIP_START_UTC = Date.UTC(2027, 0, 2);
+const TRIP_DAYS = DAILY_GUIDES.length;
+const urlParams = new URLSearchParams(location.search);
+
+function chinaNow() {
+  // 预览用：?now=2027-01-04T15:30
+  const forced = (urlParams.get('now') || '').match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/);
+  if (forced) return { y: +forced[1], mo: +forced[2], d: +forced[3], h: +(forced[4] || 9), mi: +(forced[5] || 0) };
+  const parts = {};
+  new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
+    .formatToParts(new Date()).forEach(p => { parts[p.type] = p.value; });
+  return { y: +parts.year, mo: +parts.month, d: +parts.day, h: +parts.hour % 24, mi: +parts.minute };
+}
+let NOW = chinaNow();
+let dayOffset = Math.round((Date.UTC(NOW.y, NOW.mo - 1, NOW.d) - TRIP_START_UTC) / 86400000);
+let TRIP_DAY = dayOffset >= 0 && dayOffset < TRIP_DAYS ? dayOffset + 1 : null;
+let selectedDay = TRIP_DAY || (dayOffset < 0 ? 1 : TRIP_DAYS);
+const forcedDay = parseInt(urlParams.get('day'), 10);
+if (forcedDay >= 1 && forcedDay <= TRIP_DAYS) selectedDay = forcedDay;
+let followToday = !(forcedDay >= 1 && forcedDay <= TRIP_DAYS);
+
+let userPos = null;
+const BOOKED_KEY = 'hainan_booked_hotel_v1';
+const booked = JSON.parse(localStorage.getItem(BOOKED_KEY) || '{}');
+const bookedHotel = hd => POINTS.find(p => p.id === booked[hd]) || null;
+
+const TI = {
+  spot: '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/>',
+  plane: '<path d="M10.5 13.5 3 11l1.5-1.5 8 .5 4.5-4.5a2.1 2.1 0 0 1 3 3L15.5 13l.5 8L14.5 22.5 12 15"/><path d="M6 18l2-2"/>',
+  food: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/>',
+  cart: '<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>',
+  umbrella: '<path d="M23 12a11.05 11.05 0 0 0-22 0zm-5 7a3 3 0 0 1-6 0v-7"/>',
+  bed: '<path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/>',
+  pill: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
+  wc: '<circle cx="7" cy="4.5" r="1.8"/><path d="M4.5 9h5v6h-1v6h-3v-6h-1z"/><circle cx="17" cy="4.5" r="1.8"/><path d="M15 9h4l1.5 7H18v5h-2v-5h-2.5z"/>',
+  fuel: '<line x1="3" y1="22" x2="15" y2="22"/><line x1="4" y1="9" x2="14" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9.83a2 2 0 0 0-.59-1.42L18 5"/>',
+  parking: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/>',
+  hospital: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>',
+  home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v12h14V9"/>',
+  phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  locate: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><line x1="12" y1="1" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="23"/><line x1="1" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="23" y2="12"/>'
+};
+const tsvg = k => `<svg class="ico-svg" viewBox="0 0 24 24">${TI[k]}</svg>`;
+
+// 浏览器定位为 WGS-84，本页坐标为高德 GCJ-02，需要换算后再算距离
+function wgs84ToGcj02(lat, lng) {
+  const a = 6378245.0, ee = 0.00669342162296594323, PI = Math.PI;
+  const x = lng - 105, y = lat - 35;
+  let dLat = -100 + 2 * x + 3 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+  dLat += (20 * Math.sin(6 * x * PI) + 20 * Math.sin(2 * x * PI)) * 2 / 3;
+  dLat += (20 * Math.sin(y * PI) + 40 * Math.sin(y / 3 * PI)) * 2 / 3;
+  dLat += (160 * Math.sin(y / 12 * PI) + 320 * Math.sin(y * PI / 30)) * 2 / 3;
+  let dLng = 300 + x + 2 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+  dLng += (20 * Math.sin(6 * x * PI) + 20 * Math.sin(2 * x * PI)) * 2 / 3;
+  dLng += (20 * Math.sin(x * PI) + 40 * Math.sin(x / 3 * PI)) * 2 / 3;
+  dLng += (150 * Math.sin(x / 12 * PI) + 300 * Math.sin(x / 30 * PI)) * 2 / 3;
+  const radLat = lat / 180 * PI;
+  let magic = Math.sin(radLat); magic = 1 - ee * magic * magic;
+  const sq = Math.sqrt(magic);
+  dLat = (dLat * 180) / ((a * (1 - ee)) / (magic * sq) * PI);
+  dLng = (dLng * 180) / (a / sq * Math.cos(radLat) * PI);
+  return { lat: lat + dLat, lng: lng + dLng };
+}
+function distKm(a, b) {
+  const R = 6371, toR = d => d * Math.PI / 180;
+  const dLat = toR(b.lat - a.lat), dLng = toR(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toR(a.lat)) * Math.cos(toR(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function fmtDist(km) {
+  if (km < 1) return `约 ${Math.max(50, Math.round(km * 20) * 50)} 米`;
+  return `约 ${km < 10 ? km.toFixed(1) : Math.round(km)} 公里`;
+}
+const amapNav = (lat, lng, name) => `https://uri.amap.com/navigation?to=${lng},${lat},${encodeURIComponent(name)}&mode=car&coordinate=gaode&callnative=1`;
+const amapSearch = kw => `https://uri.amap.com/search?keyword=${encodeURIComponent(kw)}${userPos ? `&center=${userPos.lng.toFixed(6)},${userPos.lat.toFixed(6)}` : ''}&view=map&coordinate=gaode&callnative=1`;
+
+function splitMeals(text) {
+  const out = {};
+  text.replace(/。$/, '').split('｜').map(s => s.trim()).forEach(s => {
+    const i = s.indexOf('：');
+    const label = i > -1 ? s.slice(0, i) : '';
+    const body = i > -1 ? s.slice(i + 1) : s;
+    if (label.includes('晚')) out.dinner = body;
+    else if (label.includes('午') || label.includes('早')) out.lunch = body;
+  });
+  return out;
+}
+
+const todayEls = {
+  strip: document.getElementById('today-strip'),
+  status: document.getElementById('today-status'),
+  hero: document.getElementById('today-hero'),
+  sun: document.getElementById('today-sun'),
+  timeline: document.getElementById('today-timeline'),
+  bring: document.getElementById('today-bring'),
+  rain: document.getElementById('today-rain'),
+  places: document.getElementById('today-places'),
+  guides: document.getElementById('today-guides'),
+  quick: document.getElementById('quick-grid'),
+  nearby: document.getElementById('nearby-list'),
+  locLine: document.getElementById('loc-line'),
+  locateBtn: document.getElementById('locate-btn'),
+  mapBtn: document.getElementById('today-map-btn')
+};
+todayEls.mapBtn.innerHTML = ICO_MAP + '<span>地图上看</span>';
+todayEls.locateBtn.innerHTML = tsvg('locate') + '<span>用我的位置</span>';
+
+function placeRow(pl) {
+  const dist = userPos && pl.lat ? fmtDist(distKm(userPos, pl)) : '';
+  const action = pl.pick
+    ? `<button class="btn-nav-sm" data-pick="${pl.pick}">选酒店</button>`
+    : `<a class="btn-nav-sm" href="${pl.nav}" target="_blank" rel="noopener">${ICO_NAV}<span>${pl.navLabel || '导航'}</span></a>`;
+  return `
+    <div class="place-row">
+      <div class="place-ico">${tsvg(pl.ico)}</div>
+      <div class="place-main">
+        <div class="place-kind">${pl.kind}${dist ? ` · <span class="place-dist">${dist}</span>` : ''}</div>
+        <div class="place-name">${pl.name}</div>
+        ${pl.sub ? `<div class="place-sub">${pl.sub}</div>` : ''}
+        ${pl.details ? `<details class="place-details"><summary>${pl.detailsLabel || '停车与地点详情'}</summary>${pl.details}</details>` : ''}
+      </div>
+      ${action}
+    </div>`;
+}
+
+function renderToday() {
+  const g = DAILY_GUIDES[selectedDay - 1];
+  const dm = DAY_META[selectedDay];
+  const live = TRIP_DAY === selectedDay;
+  const hotel = bookedHotel(g.hotelDay);
+  document.getElementById('today-route-map').innerHTML = dailyMapFigure(g);
+
+  todayEls.strip.innerHTML = DAILY_GUIDES.map(d => {
+    const segs = d.city.split(' · ');
+    return `<button class="day-chip${d.day === selectedDay ? ' active' : ''}${d.day === TRIP_DAY ? ' is-today' : ''}" data-day="${d.day}">
+      <span class="dc-d">${d.date.split(' ')[0]}</span><span class="dc-n">${d.day}</span><span class="dc-c">${segs[segs.length - 1]}</span></button>`;
+  }).join('');
+  const activeChip = todayEls.strip.querySelector('.day-chip.active');
+  if (activeChip) {
+    const sr = todayEls.strip.getBoundingClientRect(), cr = activeChip.getBoundingClientRect();
+    todayEls.strip.scrollLeft += cr.left - sr.left - (sr.width - cr.width) / 2;
+  }
+
+  let msg, back = '';
+  if (dayOffset < 0) msg = `距 1 月 2 日出发还有 ${-dayOffset} 天。出发后打开，这里会自动显示当天的安排。`;
+  else if (TRIP_DAY) {
+    msg = live ? `今天是行程第 ${TRIP_DAY} 天，当前时间段仅供参考。` : `正在查看第 ${selectedDay} 天的安排。`;
+    if (!live) back = `<button class="text-btn" data-day="${TRIP_DAY}">回到今天 →</button>`;
+  } else msg = '这次行程已经结束，可以回看每天的安排。';
+  todayEls.status.innerHTML = `<span>${msg}</span>${back}`;
+
+  todayEls.hero.innerHTML = `
+    <div class="hero-kicker"><span>第 ${g.day} 天 · 共 ${TRIP_DAYS} 天</span><span>${g.date}</span></div>
+    <h2>${dm.title}</h2>
+    <p>${g.route}</p>
+    <div class="today-facts">
+      <div class="today-fact"><div class="tf-k">开车</div><div class="tf-v">${g.drive}</div></div>
+      <div class="today-fact"><div class="tf-k">${selectedDay === TRIP_DAYS ? '返程' : '今晚住'}</div><div class="tf-v">${selectedDay === TRIP_DAYS ? '海口站还车、乘火车' : (hotel ? hotel.name : g.stay)}</div></div>
+    </div>`;
+
+  const sunTime = (g.sunset.match(/(\d{1,2}):(\d{2})/) || []);
+  const showSun = sunTime[1] && +sunTime[1] >= 17;
+  todayEls.sun.style.display = showSun ? '' : 'none';
+  todayEls.sun.textContent = showSun ? `日落约 ${sunTime[0]}` : '';
+
+  const meals = splitMeals(g.meals);
+  const night = [meals.dinner ? '晚饭：' + meals.dinner : '', g.stay !== '返程' ? '住：' + (hotel ? hotel.name : g.stay) : ''].filter(Boolean).join('<br>');
+  const rows = [
+    { k: '夜间', from: 0, to: 360, text: '建议休息；出发和游玩时间以实际情况为准。' },
+    { k: '上午', from: 360, to: 690, text: g.morning },
+    { k: '中午', from: 690, to: 810, text: meals.lunch ? '午饭：' + meals.lunch : '' },
+    { k: '下午', from: 810, to: 990, text: g.afternoon },
+    { k: '傍晚', from: 990, to: 1140, text: g.sunset },
+    { k: '晚上', from: 1140, to: 1440, text: night }
+  ].filter(r => r.text);
+  const mins = NOW.h * 60 + NOW.mi;
+  todayEls.timeline.innerHTML = rows.map(r => {
+    const state = !live ? '' : (mins >= r.to ? 'past' : (mins >= r.from ? 'current' : ''));
+    return `<div class="now-row ${state}" data-from="${r.from}" data-to="${r.to}"><div class="now-time">${r.k}</div><div class="now-text">${state === 'current' ? '<span class="now-flag">现在</span><br>' : ''}${r.text}</div></div>`;
+  }).join('');
+  todayEls.bring.innerHTML = `<strong>记得带：</strong>${g.bring}`;
+  todayEls.rain.innerHTML = `<strong>下雨 / 大风：</strong>${g.rain}`;
+
+  const clean = t => (t || '').replace(/🅿\s*/g, '');
+  const places = [];
+  const addPlace = (p, kind, ico) => {
+    const primaryParking = parkingForPoint(p.id).find(pk => !pk.alternative);
+    places.push({
+      kind, ico, name: p.name,
+      sub: primaryParking ? `停车：${primaryParking.addr}` : p.addr,
+      details: `${clean(p.note)}${pointDetails(p)}`,
+      detailsLabel: primaryParking ? '查看停车收费、备选与提示' : '查看地点提示',
+      lat: p.lat, lng: p.lng,
+      nav: primaryParking ? primaryParking.amap_nav_url : p.amap_nav_url,
+      navLabel: primaryParking ? (primaryParking.lat ? '去停车' : '选停车') : '导航'
+    });
+  };
+  g.spots.forEach(p => addPlace(p, p.type, p.type === '机场' ? 'plane' : (['取车点', '还车点'].includes(p.type) ? 'parking' : 'spot')));
+  g.foods.forEach(p => addPlace(p, '吃饭', 'food'));
+  g.supplies.forEach(p => addPlace(p, '超市补给', 'cart'));
+  g.rainSpots.forEach(p => addPlace(p, '下雨时去', 'umbrella'));
+  const shownParking = new Set([...g.spots, ...g.foods, ...g.supplies, ...g.rainSpots].flatMap(p => parkingForPoint(p.id).map(pk => pk.id)));
+  g.parking.filter(pk => !shownParking.has(pk.id)).forEach(pk => places.push({
+    kind: '停车 / 备选', ico: 'parking', name: pk.spot,
+    sub: `停车：${pk.addr}`, details: parkingDetails([pk]), detailsLabel: '查看停车收费、状态与提示', lat: pk.lat, lng: pk.lng,
+    nav: pk.amap_nav_url, navLabel: pk.lat ? '去停车' : '选停车'
+  }));
+  if (g.stay !== '返程') {
+    places.push(hotel
+      ? { kind: '今晚住', ico: 'bed', name: hotel.name, sub: hotel.addr, lat: hotel.lat, lng: hotel.lng, nav: hotel.amap_nav_url }
+      : { kind: '今晚住', ico: 'bed', name: g.stay, sub: '还没选定酒店。订好后点「选酒店」标记一下，这里就能直接导航回去。', pick: g.hotelDay });
+  }
+  todayEls.places.innerHTML = places.map(placeRow).join('');
+  const relevantGuides = SCENIC_GUIDES.map((guide, index) => ({ guide, index })).filter(({ guide }) => {
+    const match = guide.day.match(/Day\s*(\d+)(?:[～—-](\d+))?/);
+    return match && selectedDay >= +match[1] && selectedDay <= +(match[2] || match[1]);
+  });
+  todayEls.guides.innerHTML = relevantGuides.map(({ guide, index }) =>
+    `<button class="chip-link" data-scenic="${index}">${guide.name} · 游览与停车</button>`
+  ).join('') + Object.entries(SCENIC_MAPS)
+    .filter(([, info]) => info.image && info.day === selectedDay)
+    .map(([name, info]) => `<button class="chip-link primary" data-offline-map="${info.id}">${name} · 离线图</button>`).join('');
+
+  const hospital = userPos ? HOSPITALS.map(h => ({ ...h, km: distKm(userPos, h) })).sort((a, b) => a.km - b.km)[0] : null;
+  const quick = [
+    { ico: 'cart', label: '附近超市', href: amapSearch('超市') },
+    { ico: 'pill', label: '附近药店', href: amapSearch('药店') },
+    { ico: 'wc', label: '附近厕所', href: amapSearch('公共厕所') },
+    { ico: 'fuel', label: '附近加油', href: amapSearch('加油站') },
+    { ico: 'parking', label: '附近停车', href: amapSearch('停车场') },
+    { ico: 'hospital', label: '最近医院', href: hospital ? amapNav(hospital.lat, hospital.lng, hospital.name) : amapSearch('医院 急诊') },
+    hotel ? { ico: 'home', label: '回酒店', href: hotel.amap_nav_url } : { ico: 'home', label: '回酒店', pick: g.hotelDay },
+    { ico: 'phone', label: '拨打 120', href: 'tel:120', cls: 'danger' }
+  ];
+  todayEls.quick.innerHTML = quick.map(q => q.pick
+    ? `<button class="quick-btn" data-pick="${q.pick}">${tsvg(q.ico)}<span>${q.label}</span></button>`
+    : `<a class="quick-btn ${q.cls || ''}" href="${q.href}" ${q.href.startsWith('tel:') ? '' : 'target="_blank" rel="noopener"'}>${tsvg(q.ico)}<span>${q.label}</span></a>`).join('');
+
+  if (userPos) {
+    const market = POINTS.filter(p => p.type === '超市补给').map(p => ({ ...p, km: distKm(userPos, p) })).sort((a, b) => a.km - b.km)[0];
+    const first = places.find(p => p.lat);
+    const far = hospital.km > 300;
+    todayEls.locLine.textContent = `已定位（误差约 ${Math.round(userPos.acc)} 米）。` +
+      (first ? `离「${first.name}」${fmtDist(distKm(userPos, first))}（直线）。` : '') +
+      (far ? '你现在不在海南，距离仅供参考。' : '');
+    todayEls.nearby.innerHTML = `
+      <div class="place-row">
+        <div class="place-ico">${tsvg('hospital')}</div>
+        <div class="place-main">
+          <div class="place-kind">最近的急诊医院 · <span class="place-dist">${fmtDist(hospital.km)}</span></div>
+          <div class="place-name">${hospital.name}</div>
+          <div class="place-sub">${hospital.addr}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <a class="btn-nav-sm tel" href="tel:${hospital.tel.replace(/-/g, '')}">${ICO_PHONE}<span>电话</span></a>
+          <a class="btn-nav-sm" href="${amapNav(hospital.lat, hospital.lng, hospital.name)}" target="_blank" rel="noopener">${ICO_NAV}<span>导航</span></a>
+        </div>
+      </div>
+      ${placeRow({ kind: '最近的计划补给点', ico: 'cart', name: market.name, sub: market.note, lat: market.lat, lng: market.lng, nav: market.amap_nav_url })}`;
+  } else {
+    todayEls.nearby.innerHTML = '';
+  }
+}
+
+function setLocLine(text) { todayEls.locLine.textContent = text; }
+function locate(silent) {
+  if (!navigator.geolocation) { if (!silent) setLocLine('这个浏览器不支持定位，可以直接用下面的高德搜索。'); return; }
+  if (!window.isSecureContext) { if (!silent) setLocLine('需要用 https 网址打开才能定位，可以直接用下面的高德搜索。'); return; }
+  if (!silent) setLocLine('正在定位…');
+  navigator.geolocation.getCurrentPosition(pos => {
+    const p = wgs84ToGcj02(pos.coords.latitude, pos.coords.longitude);
+    userPos = { lat: p.lat, lng: p.lng, acc: pos.coords.accuracy };
+    renderToday();
+  }, err => {
+    if (silent) return;
+    setLocLine(err.code === 1
+      ? '没有拿到定位权限。可在手机设置里允许浏览器使用位置，或直接用下面的高德搜索。'
+      : '暂时没定位成功，可以稍后再试，或直接用下面的高德搜索。');
+  }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 120000 });
+}
+todayEls.locateBtn.addEventListener('click', () => locate(false));
+todayEls.mapBtn.addEventListener('click', () => jumpToMapDay(selectedDay));
+
+function goPickHotel(hd) {
+  switchTab('budget');
+  setTimeout(() => {
+    const card = document.getElementById('hotel-card-' + hd);
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 80);
+}
+document.getElementById('panel-today').addEventListener('click', e => {
+  const dayBtn = e.target.closest('[data-day]');
+  if (dayBtn) { selectedDay = +dayBtn.dataset.day; followToday = selectedDay === TRIP_DAY; renderToday(); return; }
+  const offlineMap = e.target.closest('[data-offline-map]');
+  if (offlineMap) { openOfflineMap(offlineMap.dataset.offlineMap); return; }
+  const scenic = e.target.closest('[data-scenic]');
+  if (scenic) {
+    switchTab('scenic');
+    document.getElementById('scenic-guide-' + scenic.dataset.scenic).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  const pick = e.target.closest('[data-pick]');
+  if (pick) goPickHotel(pick.dataset.pick);
+});
+
+function refreshPickButtons() {
+  document.querySelectorAll('.pick-hotel').forEach(b => {
+    const on = String(booked[b.dataset.stay]) === b.dataset.id;
+    b.textContent = on ? '✓ 已订这家' : '订了这家';
+    b.classList.toggle('primary', on);
+  });
+}
+hotelWrap.addEventListener('click', e => {
+  const b = e.target.closest('.pick-hotel');
+  if (!b) return;
+  const stay = b.dataset.stay;
+  if (String(booked[stay]) === b.dataset.id) delete booked[stay];
+  else booked[stay] = +b.dataset.id;
+  localStorage.setItem(BOOKED_KEY, JSON.stringify(booked));
+  refreshPickButtons();
+  renderToday();
+});
+
+function refreshClock() {
+  const next = chinaNow();
+  const nextOffset = Math.round((Date.UTC(next.y, next.mo - 1, next.d) - TRIP_START_UTC) / 86400000);
+  const dayChanged = nextOffset !== dayOffset;
+  NOW = next;
+  dayOffset = nextOffset;
+  TRIP_DAY = dayOffset >= 0 && dayOffset < TRIP_DAYS ? dayOffset + 1 : null;
+  if (dayChanged) {
+    if (followToday) selectedDay = TRIP_DAY || (dayOffset < 0 ? 1 : TRIP_DAYS);
+    renderToday();
+    return;
+  }
+  const minutes = NOW.h * 60 + NOW.mi;
+  todayEls.timeline.querySelectorAll('.now-row').forEach(row => {
+    const current = TRIP_DAY === selectedDay && minutes >= +row.dataset.from && minutes < +row.dataset.to;
+    row.classList.toggle('current', current);
+    row.classList.toggle('past', TRIP_DAY === selectedDay && minutes >= +row.dataset.to);
+    const flag = row.querySelector('.now-flag');
+    if (flag && !current) { flag.nextSibling?.remove(); flag.remove(); }
+    if (!flag && current) row.querySelector('.now-text').insertAdjacentHTML('afterbegin', '<span class="now-flag">现在</span><br>');
+  });
+}
+refreshPickButtons();
+renderToday();
+setInterval(refreshClock, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshClock(); });
+window.addEventListener('focus', refreshClock);
+if (navigator.permissions && window.isSecureContext) {
+  navigator.permissions.query({ name: 'geolocation' }).then(r => { if (r.state === 'granted') locate(true); }).catch(() => {});
+}
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', async () => {
+    const status = document.getElementById('offline-map-status');
+    const updateStatus = async () => {
+      const images = [...DAILY_GUIDES.map(g => dailyMapImage(g.day)),
+        ...Object.values(SCENIC_MAPS).filter(info => info.image).map(info => info.image)];
+      const cached = await Promise.all(images.map(image => caches.match(image)));
+      status.textContent = cached.every(Boolean)
+        ? '每日路线截图和景区导览图均已准备好，可离线放大；请勿清除浏览器站点数据。互动地图只缓存浏览过的区域，导航仍需联网。'
+        : '每日路线截图和景区导览图尚未全部缓存，请保持联网并刷新页面后再检查。';
+    };
+    try {
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        updateStatus().catch(error => {
+          status.textContent = '检查离线缓存失败，请检查浏览器设置后刷新。';
+          console.error('检查离线缓存失败', error);
+        });
+      });
+      await navigator.serviceWorker.register('./sw.js', { scope: './' });
+      await navigator.serviceWorker.ready;
+      await updateStatus();
+    } catch (error) {
+      status.textContent = '离线缓存准备失败，请检查网络及浏览器设置后刷新。直接使用本地文件时，请保留整个配套文件夹。';
+      console.error('离线缓存准备失败', error);
+    }
+  });
+} else {
+  document.getElementById('offline-map-status').textContent = '本地打开时请保留 index.html 及 assets 文件夹；通过 GitHub Pages 等网站使用时，先联网打开即可准备离线缓存。';
+}

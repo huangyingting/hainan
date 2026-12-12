@@ -1,0 +1,11 @@
+# Local tooling & browser profiles
+pw-profile/
+.playwright-mcp/
+.vscode/
+
+# GitHub Pages build staging output
+_site/
+
+# OS metadata
+.DS_Store
+Thumbs.db
