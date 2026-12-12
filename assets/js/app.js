@@ -4,6 +4,143 @@ const ICO_NAV = `<svg class="ico-svg" viewBox="0 0 24 24"><polygon points="3 11 
 const ICO_PHONE = `<svg class="ico-svg" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`;
 const ICO_ZOOM = `<svg class="ico-svg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>`;
 
+const NAV_STORAGE_KEY = 'hainan_nav_provider';
+let navProvider = localStorage.getItem(NAV_STORAGE_KEY) === 'amap' ? 'amap' : 'baidu';
+const UA = navigator.userAgent || '';
+const IS_IOS = /iPhone|iPad|iPod/i.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_MOBILE = /Android|iPhone|iPad|iPod|HarmonyOS/i.test(UA) || IS_IOS;
+const IS_WECHAT = /MicroMessenger/i.test(UA);
+
+function escAttr(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+}
+
+function parseNavTarget(rawUrl, fallback = {}) {
+  const fb = {
+    lat: fallback.lat ?? null,
+    lng: fallback.lng ?? null,
+    name: fallback.name || '',
+    city: fallback.city || '海南'
+  };
+  if (rawUrl) {
+    try {
+      const u = new URL(rawUrl);
+      if (u.hostname === 'uri.amap.com' && u.pathname === '/navigation') {
+        const to = u.searchParams.get('to') || '';
+        const parts = to.split(',');
+        const lng = parseFloat(parts[0]), lat = parseFloat(parts[1]);
+        const name = parts.slice(2).join(',') || fb.name;
+        if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+          return { type: 'nav', lat, lng, name, city: fb.city };
+        }
+      }
+      if (u.hostname === 'uri.amap.com' && u.pathname === '/search') {
+        const keyword = u.searchParams.get('keyword') || fb.name;
+        const city = u.searchParams.get('city') || fb.city;
+        const center = u.searchParams.get('center') || '';
+        const cp = center.split(',');
+        const cLng = parseFloat(cp[0]), cLat = parseFloat(cp[1]);
+        return {
+          type: 'search',
+          keyword,
+          city,
+          lat: !Number.isNaN(cLat) ? cLat : null,
+          lng: !Number.isNaN(cLng) ? cLng : null
+        };
+      }
+    } catch {}
+  }
+  if (fb.lat != null && fb.lng != null) {
+    return { type: 'nav', lat: fb.lat, lng: fb.lng, name: fb.name || '目的地', city: fb.city };
+  }
+  return { type: 'search', keyword: fb.name || '停车场', city: fb.city, lat: null, lng: null };
+}
+
+function buildMapLink(provider, target) {
+  const city = target.city || '海南';
+  const hasCoords = target.lat != null && target.lng != null;
+  if (provider === 'baidu') {
+    const srcApp = `${IS_IOS ? 'ios' : 'andr'}.hainan.trip`;
+    if (target.type === 'nav' && hasCoords) {
+      const name = target.name || '目的地';
+      const dest = `latlng:${target.lat},${target.lng}|name:${encodeURIComponent(name)}`;
+      return {
+        appUrl: `baidumap://map/direction?destination=${dest}&coord_type=gcj02&mode=driving&src=${srcApp}`,
+        webUrl: `https://api.map.baidu.com/direction?origin=${encodeURIComponent('我的位置')}&destination=${dest}&mode=driving&region=${encodeURIComponent(city)}&coord_type=gcj02&output=html&src=webapp.hainan.trip`
+      };
+    }
+    const kw = target.keyword || target.name || '停车场';
+    const locPart = hasCoords
+      ? `&location=${target.lat},${target.lng}&radius=5000`
+      : `&region=${encodeURIComponent(city)}`;
+    return {
+      appUrl: `baidumap://map/place/search?query=${encodeURIComponent(kw)}${locPart}&coord_type=gcj02&src=${srcApp}`,
+      webUrl: `https://api.map.baidu.com/place/search?query=${encodeURIComponent(kw)}${locPart}&coord_type=gcj02&output=html&src=webapp.hainan.trip`
+    };
+  }
+
+  // 高德地图 (Amap, GCJ-02: dev=0 / coordinate=gaode)
+  if (target.type === 'nav' && hasCoords) {
+    const name = target.name || '目的地';
+    const appBase = IS_IOS ? 'iosamap://path?' : 'amapuri://route/plan/?';
+    return {
+      appUrl: `${appBase}sourceApplication=hainan_trip&dlat=${target.lat}&dlon=${target.lng}&dname=${encodeURIComponent(name)}&dev=0&t=0`,
+      webUrl: `https://uri.amap.com/navigation?to=${target.lng},${target.lat},${encodeURIComponent(name)}&mode=car&coordinate=gaode&callnative=1`
+    };
+  }
+  const kw = target.keyword || target.name || '停车场';
+  const appUrl = IS_IOS
+    ? `iosamap://poi?sourceApplication=hainan_trip&name=${encodeURIComponent(kw)}${hasCoords ? `&lat1=${target.lat}&lon1=${target.lng}` : ''}&dev=0`
+    : `androidamap://poi?sourceApplication=hainan_trip&keywords=${encodeURIComponent(kw)}&dev=0`;
+  const webUrl = `https://uri.amap.com/search?keyword=${encodeURIComponent(kw)}${hasCoords ? `&center=${target.lng},${target.lat}` : ''}${city ? `&city=${encodeURIComponent(city)}` : ''}&view=map&coordinate=gaode&callnative=1`;
+  return { appUrl, webUrl };
+}
+
+function mapLinkHtml(provider, target, labelHtml, cls, stopProp = false) {
+  const { appUrl, webUrl } = buildMapLink(provider, target);
+  const stop = stopProp ? ' onclick="event.stopPropagation()"' : '';
+  return `<a class="${cls}" href="${escAttr(webUrl)}" data-app-scheme="${escAttr(appUrl)}" data-web-fallback="${escAttr(webUrl)}" data-nav-provider="${provider}" target="_blank" rel="noopener"${stop}>${labelHtml}</a>`;
+}
+
+function mapPairHtml(target, opts = {}) {
+  const baiduLabel = opts.baiduLabel || '百度导航';
+  const amapLabel = opts.amapLabel || '高德导航';
+  const primaryCls = opts.primaryCls || 'chip-link primary';
+  const secondaryCls = opts.secondaryCls || 'chip-link';
+  const icon = opts.icon ? ICO_NAV : '';
+  const stopProp = !!opts.stopProp;
+  return mapLinkHtml('baidu', target, `${icon}<span>${baiduLabel}</span>`, primaryCls, stopProp)
+    + mapLinkHtml('amap', target, `${icon}<span>${amapLabel}</span>`, secondaryCls, stopProp);
+}
+
+// 手机端优先拉起百度地图 / 高德地图 App；未安装或超时自动回落到网页版
+document.addEventListener('click', e => {
+  const link = e.target.closest('a[data-app-scheme]');
+  if (!link || !IS_MOBILE || IS_WECHAT) return;
+  e.preventDefault();
+  const appUrl = link.dataset.appScheme;
+  const webUrl = link.dataset.webFallback || link.href;
+  let handled = false;
+  const cleanup = () => {
+    handled = true;
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange', onHide);
+    window.removeEventListener('pagehide', cleanup);
+    window.removeEventListener('blur', cleanup);
+  };
+  const onHide = () => { if (document.hidden || document.visibilityState === 'hidden') cleanup(); };
+  document.addEventListener('visibilitychange', onHide);
+  window.addEventListener('pagehide', cleanup);
+  window.addEventListener('blur', cleanup);
+  const timer = setTimeout(() => {
+    if (!handled) {
+      cleanup();
+      window.location.href = webUrl;
+    }
+  }, 1400);
+  window.location.href = appUrl;
+}, true);
+
 const elderBtn = document.getElementById('elder-btn');
 function setElder(on) {
   document.body.classList.toggle('elder-mode', on);
@@ -134,18 +271,24 @@ function parkingForPoint(id) {
 }
 
 function parkingDetails(records) {
-  return records.map(pk => `
+  return records.map(pk => {
+    const target = parseNavTarget(pk.amap_nav_url, { lat: pk.lat, lng: pk.lng, name: pk.park, city: pk.city });
+    const navHtml = mapPairHtml(target, {
+      baiduLabel: pk.lat ? '百度导航停车' : '百度选点停车',
+      amapLabel: pk.lat ? '高德停车' : '高德选点',
+      stopProp: true
+    });
+    return `
     <div class="parking-info">
       <strong>停车场：${pk.park}</strong>
       <div>地址：${pk.addr}</div>
       <div>${pk.fee}</div>
       <div><strong>核实状态：</strong>${pk.status}</div>
       <div>${pk.tip}</div>
-      <div class="item-links">
-        <a class="chip-link primary" href="${pk.amap_nav_url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${pk.nav_label}</a>
-      </div>
+      <div class="item-links">${navHtml}</div>
       <div class="parking-source">查询于${pk.checked} · ${pk.sources.map(s => `<a href="${s.url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${s.label}</a>`).join(' / ')}</div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
 
 function pointDetails(p) {
@@ -202,7 +345,14 @@ function renderMap() {
     const zOff = p.type === '300-500档酒店' ? 450 : (p.type === '200-300档酒店' ? 400 : (p.type === '美食小吃' ? 300 : 150));
     const m = L.marker([p.lat, p.lng], { icon: makeIcon(p), zIndexOffset: zOff }).addTo(markerLayer);
     const extraMeta = p.price ? `<div><strong>历史参考价：</strong>${p.price} · ${p.rating}，新日期请重新查询</div>` : '';
+    const navTarget = parseNavTarget(p.amap_nav_url, { lat: p.lat, lng: p.lng, name: p.name });
     const ctripBtn = p.ctrip_url ? `<a class="popup-btn primary" href="${p.ctrip_url}" target="_blank" rel="noopener">携程预订</a>` : '';
+    const popupNav = mapPairHtml(navTarget, {
+      baiduLabel: '百度导航',
+      amapLabel: '高德导航',
+      primaryCls: 'popup-btn primary',
+      secondaryCls: 'popup-btn outline'
+    });
     m.bindPopup(`
       <div class="popup-title">Day ${p.day} · ${p.name}</div>
       <div class="popup-meta">
@@ -213,7 +363,7 @@ function renderMap() {
       </div>
       <div class="popup-actions">
         ${ctripBtn}
-        <a class="popup-btn" href="${p.amap_nav_url}" target="_blank" rel="noopener">高德导航</a>
+        ${popupNav}
       </div>
     `, { maxWidth: 360, maxHeight: 360 });
     bounds.push([p.lat, p.lng]);
@@ -245,7 +395,7 @@ function renderMap() {
       ${pointDetails(p)}
       <div class="item-links">
         ${ctripLink}
-        <a class="chip-link" href="${p.amap_nav_url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">高德导航</a>
+        ${mapPairHtml(navTarget, { baiduLabel: '百度导航', amapLabel: '高德导航', stopProp: true })}
       </div>
     `;
     item.addEventListener('click', () => {
@@ -383,7 +533,7 @@ POINTS.filter(p => p.type === '取车点' || p.type === '还车点').forEach(p =
     <div><strong>地址：</strong>${p.addr}</div>
     <div class="item-note">${p.note}</div>
     ${pointDetails(p)}
-    <div class="item-links"><a class="chip-link primary" href="${p.amap_nav_url}" target="_blank" rel="noopener">导航神州${p.type}</a></div>
+    <div class="item-links">${mapPairHtml(parseNavTarget(p.amap_nav_url, { lat: p.lat, lng: p.lng, name: p.name }), { baiduLabel: `百度导航${p.type}`, amapLabel: `高德导航${p.type}` })}</div>
   `;
   rentalList.appendChild(card);
 });
@@ -421,8 +571,8 @@ stayDays.forEach(d => {
       <div style="font-weight:700;color:var(--ink);">${h.name}</div>
       <div style="font-size:var(--fs-sm);color:var(--ink-soft);margin:3px 0 7px;">历史参考 ${h.price} · ${h.rating} · 停车政策待确认</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <a class="chip-link primary" href="${h.ctrip_url}" target="_blank" rel="noopener">携程查实时房态</a>
-        <a class="chip-link" href="${h.amap_nav_url}" target="_blank" rel="noopener">高德导航</a>
+        <a class="chip-link" href="${h.ctrip_url}" target="_blank" rel="noopener">携程查实时房态</a>
+        ${mapPairHtml(parseNavTarget(h.amap_nav_url, { lat: h.lat, lng: h.lng, name: h.name }), { baiduLabel: '百度导航', amapLabel: '高德导航' })}
         <button class="chip-link pick-hotel" data-stay="${d}" data-id="${h.id}" style="cursor:pointer;font-family:inherit;"></button>
       </div>
     </div>
@@ -468,7 +618,7 @@ HOSPITALS.forEach(h => {
     </div>
     <div class="data-card-actions">
       <a class="btn-primary btn-call" href="tel:${telClean}">${ICO_PHONE}<span>${h.tel}</span></a>
-      <a class="btn-primary" href="${h.amap_nav}" target="_blank" rel="noopener">${ICO_NAV}<span>高德导航</span></a>
+      ${mapPairHtml(parseNavTarget(h.amap_nav, { lat: h.lat, lng: h.lng, name: h.name }), { baiduLabel: '百度导航', amapLabel: '高德导航', primaryCls: 'btn-primary', secondaryCls: 'btn-primary btn-outline', icon: true })}
     </div>
   `;
   hospEl.appendChild(row);
@@ -574,8 +724,13 @@ function fmtDist(km) {
   if (km < 1) return `约 ${Math.max(50, Math.round(km * 20) * 50)} 米`;
   return `约 ${km < 10 ? km.toFixed(1) : Math.round(km)} 公里`;
 }
-const amapNav = (lat, lng, name) => `https://uri.amap.com/navigation?to=${lng},${lat},${encodeURIComponent(name)}&mode=car&coordinate=gaode&callnative=1`;
-const amapSearch = kw => `https://uri.amap.com/search?keyword=${encodeURIComponent(kw)}${userPos ? `&center=${userPos.lng.toFixed(6)},${userPos.lat.toFixed(6)}` : ''}&view=map&coordinate=gaode&callnative=1`;
+const searchTarget = kw => ({
+  type: 'search',
+  keyword: kw,
+  city: '海南',
+  lat: userPos ? +userPos.lat.toFixed(6) : null,
+  lng: userPos ? +userPos.lng.toFixed(6) : null
+});
 
 function splitMeals(text) {
   const out = {};
@@ -610,9 +765,17 @@ todayEls.locateBtn.innerHTML = tsvg('locate') + '<span>用我的位置</span>';
 
 function placeRow(pl) {
   const dist = userPos && pl.lat ? fmtDist(distKm(userPos, pl)) : '';
+  const target = pl.pick ? null : (pl.navTarget || parseNavTarget(pl.nav, { lat: pl.lat, lng: pl.lng, name: pl.name }));
+  const suffix = pl.navLabel || '导航';
   const action = pl.pick
     ? `<button class="btn-nav-sm" data-pick="${pl.pick}">选酒店</button>`
-    : `<a class="btn-nav-sm" href="${pl.nav}" target="_blank" rel="noopener">${ICO_NAV}<span>${pl.navLabel || '导航'}</span></a>`;
+    : `<div class="nav-pair">${mapPairHtml(target, {
+        baiduLabel: `百度${suffix}`,
+        amapLabel: '高德',
+        primaryCls: 'btn-nav-sm',
+        secondaryCls: 'btn-nav-sm secondary',
+        icon: true
+      })}</div>`;
   return `
     <div class="place-row">
       <div class="place-ico">${tsvg(pl.ico)}</div>
@@ -725,24 +888,30 @@ function renderToday() {
     .map(([name, info]) => `<button class="chip-link primary" data-offline-map="${info.id}">${name} · 离线图</button>`).join('');
 
   const hospital = userPos ? HOSPITALS.map(h => ({ ...h, km: distKm(userPos, h) })).sort((a, b) => a.km - b.km)[0] : null;
+  document.querySelectorAll('#nav-provider-switch [data-nav-pref]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.navPref === navProvider);
+  });
   const quick = [
-    { ico: 'cart', label: '附近超市', href: amapSearch('超市') },
-    { ico: 'pill', label: '附近药店', href: amapSearch('药店') },
-    { ico: 'wc', label: '附近厕所', href: amapSearch('公共厕所') },
-    { ico: 'fuel', label: '附近加油', href: amapSearch('加油站') },
-    { ico: 'parking', label: '附近停车', href: amapSearch('停车场') },
-    { ico: 'hospital', label: '最近医院', href: hospital ? amapNav(hospital.lat, hospital.lng, hospital.name) : amapSearch('医院 急诊') },
-    hotel ? { ico: 'home', label: '回酒店', href: hotel.amap_nav_url } : { ico: 'home', label: '回酒店', pick: g.hotelDay },
+    { ico: 'cart', label: '附近超市', target: searchTarget('超市') },
+    { ico: 'pill', label: '附近药店', target: searchTarget('药店') },
+    { ico: 'wc', label: '附近厕所', target: searchTarget('公共厕所') },
+    { ico: 'fuel', label: '附近加油', target: searchTarget('加油站') },
+    { ico: 'parking', label: '附近停车', target: searchTarget('停车场') },
+    { ico: 'hospital', label: '最近医院', target: hospital ? { type: 'nav', lat: hospital.lat, lng: hospital.lng, name: hospital.name, city: '海南' } : searchTarget('医院 急诊') },
+    hotel ? { ico: 'home', label: '回酒店', target: parseNavTarget(hotel.amap_nav_url, { lat: hotel.lat, lng: hotel.lng, name: hotel.name }) } : { ico: 'home', label: '回酒店', pick: g.hotelDay },
     { ico: 'phone', label: '拨打 120', href: 'tel:120', cls: 'danger' }
   ];
-  todayEls.quick.innerHTML = quick.map(q => q.pick
-    ? `<button class="quick-btn" data-pick="${q.pick}">${tsvg(q.ico)}<span>${q.label}</span></button>`
-    : `<a class="quick-btn ${q.cls || ''}" href="${q.href}" ${q.href.startsWith('tel:') ? '' : 'target="_blank" rel="noopener"'}>${tsvg(q.ico)}<span>${q.label}</span></a>`).join('');
+  todayEls.quick.innerHTML = quick.map(q => {
+    if (q.pick) return `<button class="quick-btn" data-pick="${q.pick}">${tsvg(q.ico)}<span>${q.label}</span></button>`;
+    if (q.target) return mapLinkHtml(navProvider, q.target, `${tsvg(q.ico)}<span>${q.label}</span>`, `quick-btn ${q.cls || ''}`);
+    return `<a class="quick-btn ${q.cls || ''}" href="${q.href}">${tsvg(q.ico)}<span>${q.label}</span></a>`;
+  }).join('');
 
   if (userPos) {
     const market = POINTS.filter(p => p.type === '超市补给').map(p => ({ ...p, km: distKm(userPos, p) })).sort((a, b) => a.km - b.km)[0];
     const first = places.find(p => p.lat);
     const far = hospital.km > 300;
+    const hospTarget = { type: 'nav', lat: hospital.lat, lng: hospital.lng, name: hospital.name, city: '海南' };
     todayEls.locLine.textContent = `已定位（误差约 ${Math.round(userPos.acc)} 米）。` +
       (first ? `离「${first.name}」${fmtDist(distKm(userPos, first))}（直线）。` : '') +
       (far ? '你现在不在海南，距离仅供参考。' : '');
@@ -754,9 +923,9 @@ function renderToday() {
           <div class="place-name">${hospital.name}</div>
           <div class="place-sub">${hospital.addr}</div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:6px;">
+        <div class="nav-pair">
           <a class="btn-nav-sm tel" href="tel:${hospital.tel.replace(/-/g, '')}">${ICO_PHONE}<span>电话</span></a>
-          <a class="btn-nav-sm" href="${amapNav(hospital.lat, hospital.lng, hospital.name)}" target="_blank" rel="noopener">${ICO_NAV}<span>导航</span></a>
+          ${mapPairHtml(hospTarget, { baiduLabel: '百度导航', amapLabel: '高德', primaryCls: 'btn-nav-sm', secondaryCls: 'btn-nav-sm secondary', icon: true })}
         </div>
       </div>
       ${placeRow({ kind: '最近的计划补给点', ico: 'cart', name: market.name, sub: market.note, lat: market.lat, lng: market.lng, nav: market.amap_nav_url })}`;
@@ -765,10 +934,18 @@ function renderToday() {
   }
 }
 
+document.getElementById('nav-provider-switch')?.addEventListener('click', e => {
+  const btn = e.target.closest('[data-nav-pref]');
+  if (!btn) return;
+  navProvider = btn.dataset.navPref === 'amap' ? 'amap' : 'baidu';
+  localStorage.setItem(NAV_STORAGE_KEY, navProvider);
+  renderToday();
+});
+
 function setLocLine(text) { todayEls.locLine.textContent = text; }
 function locate(silent) {
-  if (!navigator.geolocation) { if (!silent) setLocLine('这个浏览器不支持定位，可以直接用下面的高德搜索。'); return; }
-  if (!window.isSecureContext) { if (!silent) setLocLine('需要用 https 网址打开才能定位，可以直接用下面的高德搜索。'); return; }
+  if (!navigator.geolocation) { if (!silent) setLocLine('这个浏览器不支持定位，可以直接用下方百度或高德搜索。'); return; }
+  if (!window.isSecureContext) { if (!silent) setLocLine('需要用 https 网址打开才能定位，可以直接用下方百度或高德搜索。'); return; }
   if (!silent) setLocLine('正在定位…');
   navigator.geolocation.getCurrentPosition(pos => {
     const p = wgs84ToGcj02(pos.coords.latitude, pos.coords.longitude);
@@ -777,8 +954,8 @@ function locate(silent) {
   }, err => {
     if (silent) return;
     setLocLine(err.code === 1
-      ? '没有拿到定位权限。可在手机设置里允许浏览器使用位置，或直接用下面的高德搜索。'
-      : '暂时没定位成功，可以稍后再试，或直接用下面的高德搜索。');
+      ? '没有拿到定位权限。可在手机设置里允许浏览器使用位置，或直接用下方百度或高德搜索。'
+      : '暂时没定位成功，可以稍后再试，或直接用下方百度或高德搜索。');
   }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 120000 });
 }
 todayEls.locateBtn.addEventListener('click', () => locate(false));

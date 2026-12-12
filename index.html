@@ -75,9 +75,15 @@
       <div class="card">
         <div class="card-head">
           <span class="card-title">身边找一找</span>
-          <button class="btn-primary" id="locate-btn"></button>
+          <div class="card-head-tools">
+            <div class="nav-switch" id="nav-provider-switch" role="group" aria-label="默认导航软件">
+              <button type="button" class="nav-switch-btn active" data-nav-pref="baidu">百度地图</button>
+              <button type="button" class="nav-switch-btn" data-nav-pref="amap">高德地图</button>
+            </div>
+            <button class="btn-primary" id="locate-btn"></button>
+          </div>
         </div>
-        <div class="loc-line" id="loc-line">点「用我的位置」后，会显示各地点离你多远，并找出最近的医院和计划补给点；不点也可以直接用高德搜附近。</div>
+        <div class="loc-line" id="loc-line">点「用我的位置」后，会显示各地点离你多远，并找出最近的医院和计划补给点；不点也可以直接用百度或高德搜附近。</div>
         <div class="quick-grid" id="quick-grid"></div>
         <div id="nearby-list" style="margin-top:10px;"></div>
       </div>
