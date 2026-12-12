@@ -1,4 +1,4 @@
-const VERSION = 'hainan-trip-v11-standardized';
+const VERSION = 'hainan-trip-v12-clean-caption';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './assets/css/styles.css', './assets/js/trip-data.js', './assets/js/app.js',

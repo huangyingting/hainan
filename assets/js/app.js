@@ -286,7 +286,7 @@ function dailyMapFigure(g) {
       <img src="${image}" width="480" height="397" loading="lazy" decoding="async" alt="第 ${g.day} 天${label}：${g.route}">
       <span>放大查看${label} ↗</span>
     </a>
-    <figcaption>${note}<br>底图：<a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者</a></figcaption>
+    <figcaption>${note}</figcaption>
   </figure>`;
 }
 
