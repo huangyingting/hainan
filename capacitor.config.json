@@ -1,0 +1,11 @@
+{
+  "appId": "com.hainan.trip",
+  "appName": "海南大湾区自驾",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

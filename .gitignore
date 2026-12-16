@@ -6,6 +6,11 @@ pw-profile/
 # GitHub Pages build staging output
 _site/
 
+# Node & Capacitor build outputs
+node_modules/
+www/
+dist/
+
 # OS metadata
 .DS_Store
 Thumbs.db

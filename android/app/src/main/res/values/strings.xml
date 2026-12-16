@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">海南大湾区自驾</string>
+    <string name="title_activity_main">海南大湾区自驾</string>
+    <string name="package_name">com.hainan.trip</string>
+    <string name="custom_url_scheme">com.hainan.trip</string>
+</resources>

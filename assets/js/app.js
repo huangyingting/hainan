@@ -10,6 +10,7 @@ const UA = navigator.userAgent || '';
 const IS_IOS = /iPhone|iPad|iPod/i.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const IS_MOBILE = /Android|iPhone|iPad|iPod|HarmonyOS/i.test(UA) || IS_IOS;
 const IS_WECHAT = /MicroMessenger/i.test(UA);
+const IS_NATIVE_APP = !!window.Capacitor?.isNativePlatform?.();
 
 function escAttr(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
@@ -1359,7 +1360,18 @@ window.addEventListener('focus', refreshClock);
 if (navigator.permissions && window.isSecureContext) {
   navigator.permissions.query({ name: 'geolocation' }).then(r => { if (r.state === 'granted') locate(true); }).catch(() => {});
 }
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+if (IS_NATIVE_APP) {
+  document.getElementById('offline-map-status').textContent = 'App 安装包已内置全部每日路线图和景区导览图，无网也可直接查看；高德互动底图与外链导航仍需联网。';
+  window.Capacitor?.Plugins?.App?.addListener('backButton', () => {
+    if (stopSheet?.open) { stopSheet.close(); return; }
+    if (typeof routeView !== 'undefined' && routeView?.open) { closeRouteView(); return; }
+    if (moreSheet?.classList.contains('open')) { moreSheet.classList.remove('open'); return; }
+    if (panelMap?.classList.contains('show-list')) { setMobileListVisible(false); return; }
+    const activePanel = document.querySelector('.tab-panel.active');
+    if (activePanel && activePanel.id !== 'panel-today') { switchTab('today'); return; }
+    window.Capacitor.Plugins.App.exitApp();
+  });
+} else if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   window.addEventListener('load', async () => {
     const status = document.getElementById('offline-map-status');
     const updateStatus = async () => {

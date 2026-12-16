@@ -35,8 +35,15 @@
 │   └── itinerary.md                     # 完整书面行程文档
 ├── exports/
 │   └── daily-cards/                     # 24 天手机长图（day-01.png ~ day-24.png，适合微信分享/手机相册保存）
+├── android/                             # Capacitor Android 原生工程
+├── scripts/
+│   ├── prepare-www.mjs                  # 将静态网页与离线资源同步到 www/
+│   └── build-apk.mjs                    # 本地 Gradle 打包 APK 脚本
+├── capacitor.config.json                # Capacitor 应用配置（com.hainan.trip）
+├── package.json                         # Capacitor 依赖与打包命令
 └── .github/workflows/
-    └── deploy-pages.yml                 # GitHub Actions 自动部署工作流
+    ├── deploy-pages.yml                 # GitHub Actions 自动部署 GitHub Pages
+    └── build-apk.yml                    # GitHub Actions 自动编译 Android APK
 ```
 
 ## 每日路线图
@@ -62,3 +69,21 @@ python -m http.server 8000
    - **推荐（GitHub Actions）**：将 **Source** 设为 **GitHub Actions**，推送后 `.github/workflows/deploy-pages.yml` 会自动打包静态站点并发布。
    - **分支直出**：也可将 **Source** 设为 **Deploy from a branch**，选择 `main` / `/ (root)`，根目录即包含 `index.html` 与 `.nojekyll`。
 3. 部署完成后在手机联网打开一次站点，等待「景区与停车」页显示离线资源就绪，即可离线查看每日路线图和景区导览图，并可添加到主屏幕作为应用使用。
+
+## 打包 Android APK（Capacitor）
+
+本项目与 GitHub Pages 共用同一套静态前端代码，内置全部 24 天行程与离线路线图，同时支持定位、一键拨号及唤起高德/百度地图 App。
+
+### 方式一：GitHub Actions 自动出包（推荐，免装 Android Studio）
+
+1. 将代码推送到 GitHub `main` / `master` 分支（或手动触发 **Actions → Build Android APK → Run workflow**）。
+2. 等待工作流完成，在当次运行页面的 **Artifacts** 中下载 `hainan-trip-android-apk`（解压后为 `hainan-trip-debug.apk`），直接传到安卓手机安装即可。
+
+### 方式二：本地打包（需 JDK 21 + Android SDK / Android Studio）
+
+```bash
+npm install
+npm run cap:sync      # 同步网页资源到 android/ 工程
+npm run android:apk   # 命令行编译，产物输出到 dist/hainan-trip-debug.apk
+# 或运行 npm run cap:open 在 Android Studio 中打开并构建签名包
+```
