@@ -62,22 +62,27 @@ python -m http.server 8000
 
 浏览器打开 `http://127.0.0.1:8000/`（也可直接双击打开 `index.html`，离线图片和本地脚本均可用；PWA / Service Worker 需在 `http://localhost` 或 HTTPS 下启用）。
 
+## 开发与自动发布流程（`dev` → PR → `main`）
+
+1. 日常修改都在 **`dev`** 分支提交并推送（`git checkout dev`）。
+2. 从 `dev` 向 **`main`** 发起 Pull Request，CI 会自动预编译 Android APK 进行校验（不会提前发版）。
+3. 将 PR 合并到 `main` 后，GitHub Actions 自动并行完成两件事：
+   - **GitHub Pages**：由 `.github/workflows/deploy-pages.yml` 自动部署最新网页版。
+   - **GitHub Release（含 APK）**：由 `.github/workflows/build-apk.yml` 自动递增版本号（如 `v1.0.x`）、编译 APK 并发布到仓库 **Releases**，手机可直接下载 `.apk` 安装或覆盖升级。
+
 ## 部署到 GitHub Pages
 
-1. 将仓库推送到 GitHub（`main` 或 `master` 分支均可）。
-2. 打开仓库 **Settings → Pages**：
-   - **推荐（GitHub Actions）**：将 **Source** 设为 **GitHub Actions**，推送后 `.github/workflows/deploy-pages.yml` 会自动打包静态站点并发布。
-   - **分支直出**：也可将 **Source** 设为 **Deploy from a branch**，选择 `main` / `/ (root)`，根目录即包含 `index.html` 与 `.nojekyll`。
-3. 部署完成后在手机联网打开一次站点，等待「景区与停车」页显示离线资源就绪，即可离线查看每日路线图和景区导览图，并可添加到主屏幕作为应用使用。
+1. 打开仓库 **Settings → Pages**，将 **Source** 设为 **GitHub Actions**。
+2. 每次 `dev` 合并到 `main` 后会自动发布；在手机联网打开一次站点，等待「景区与停车」页显示离线资源就绪，即可离线查看每日路线图和景区导览图，并可添加到主屏幕作为应用使用。
 
 ## 打包 Android APK（Capacitor）
 
 本项目与 GitHub Pages 共用同一套静态前端代码，内置全部 24 天行程与离线路线图，同时支持定位、一键拨号及唤起高德/百度地图 App。
 
-### 方式一：GitHub Actions 自动出包（推荐，免装 Android Studio）
+### 方式一：GitHub Releases 直接下载（推荐，免装 Android Studio）
 
-1. 将代码推送到 GitHub `main` / `master` 分支（或手动触发 **Actions → Build Android APK → Run workflow**）。
-2. 等待工作流完成，在当次运行页面的 **Artifacts** 中下载 `hainan-trip-android-apk`（解压后为 `hainan-trip-debug.apk`），直接传到安卓手机安装即可。
+- 每次 PR 合并到 `main`（或手动触发 **Actions → Build & Release Android APK**），会自动创建新 Release 并附上 `hainan-trip-v1.0.x.apk`。
+- 直接打开仓库右侧 **Releases** 下载 `.apk` 传到安卓手机即可安装或覆盖升级（无需解压）。
 
 ### 方式二：本地打包（需 JDK 21 + Android SDK / Android Studio）
 
