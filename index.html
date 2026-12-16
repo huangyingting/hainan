@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>海南 + 广佛珠澳 · 24日家庭自驾手册</title>
-<meta name="theme-color" content="#172726">
+<meta name="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="assets/css/styles.css">
 </head>
@@ -24,8 +24,8 @@
   <div class="brand">
     <div class="brand-mark"><svg class="ico-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></div>
     <div class="brand-text">
-      <h1>海南 + 广佛珠澳 · 24日自驾手册</h1>
-      <p>2027.01.02 — 01.25 · 海南4人 → 广佛开平珠澳6人合体</p>
+      <h1>海南 · 大湾区自驾</h1>
+      <p>2027.01.02 — 01.25 · 24 天</p>
     </div>
   </div>
   <nav class="desktop-nav">
@@ -43,25 +43,39 @@
 <section id="panel-today" class="tab-panel active">
   <div class="scroll-panel">
     <div class="container">
-      <div class="day-strip" id="today-strip"></div>
-      <div class="status-note" id="today-status"></div>
-      <div class="hero-banner today-hero" id="today-hero"></div>
+      <div class="hero-banner today-hero" id="today-hero" aria-live="polite"></div>
+      <div class="calendar-head">
+        <h2 class="card-title">行程日历</h2>
+        <div class="status-note" id="today-status"></div>
+        <button class="calendar-arrow" aria-label="向前翻看日期" data-scroll="-1"><svg class="ico-svg" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+        <button class="calendar-arrow" aria-label="向后翻看日期" data-scroll="1"><svg class="ico-svg" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
+      <div class="day-strip" id="today-strip" role="group" aria-label="选择行程日期"></div>
 
-      <div class="card">
-        <div class="card-head">
-          <span class="card-title">今天怎么安排</span>
-          <span class="pill" id="today-sun"></span>
+      <div class="today-layout">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title"><svg class="ico-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>今日安排</h2>
+            <span class="pill warm" id="today-sun"></span>
+          </div>
+          <div id="today-focus"></div>
+          <div id="today-timeline"></div>
+          <div class="loc-line">时间段仅供参考，请根据天气、体力和现场情况调整。</div>
         </div>
-        <div id="today-focus"></div>
-        <div class="day-overview">
-          <div id="today-route-map"></div>
-          <div>
-            <div class="loc-line">时间段仅供参考，请根据天气、体力和现场情况调整。</div>
-            <div id="today-timeline"></div>
+        <div>
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title"><svg class="ico-svg" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15m6-12v15"/></svg>路线概览</h2>
+              <button class="text-btn" id="today-map-btn"></button>
+            </div>
+            <div id="today-route-map"></div>
+          </div>
+          <div class="card">
+            <h2 class="card-title">出行提醒</h2>
+            <div class="callout" id="today-bring"></div>
+            <div class="callout rain" id="today-rain"></div>
           </div>
         </div>
-        <div class="callout" id="today-bring"></div>
-        <div class="callout rain" id="today-rain"></div>
       </div>
 
       <div class="card" id="today-hotel-card"></div>
@@ -69,7 +83,6 @@
       <div class="card">
         <div class="card-head">
           <span class="card-title">今天要去的地方</span>
-          <button class="btn-primary btn-outline" id="today-map-btn"></button>
         </div>
         <div id="today-guides" class="today-guides"></div>
         <div id="today-places"></div>
@@ -317,8 +330,31 @@
   </div>
 </div>
 
+<dialog id="route-view" aria-label="全屏路线地图"></dialog>
+<dialog id="stop-sheet" aria-labelledby="stop-title">
+  <header>
+    <div>
+      <div class="place-kind" id="stop-day"></div>
+      <h2 class="card-title" id="stop-title"></h2>
+    </div>
+    <form method="dialog"><button class="stop-close" aria-label="关闭地点详情">×</button></form>
+  </header>
+  <div class="stop-body">
+    <p class="loc-line" id="stop-area"></p>
+    <select id="stop-options" aria-label="选择具体地点"></select>
+    <div id="stop-content"></div>
+    <div class="stop-tools">
+      <button class="btn-primary btn-outline" id="stop-locate">测距</button>
+      <button class="btn-primary" id="stop-map">地图定位</button>
+    </div>
+    <p id="stop-distance" role="status"></p>
+    <div id="stop-extra"></div>
+  </div>
+</dialog>
 <script src="assets/vendor/leaflet/leaflet.js"></script>
 <script src="assets/js/trip-data.js"></script>
+<script src="assets/js/route-stops.js"></script>
+<script src="assets/js/route-map.js"></script>
 <script src="assets/js/app.js"></script>
 </body>
 </html>

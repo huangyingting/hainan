@@ -161,8 +161,7 @@ function switchTab(tabName) {
   if (tabName === 'map' && window._leafletMap) {
     setTimeout(() => {
       window._leafletMap.invalidateSize();
-      // 地图在隐藏状态下初始化时无法正确取景，首次显示时重新取景
-      if (!mapShown) { mapShown = true; renderMap(); }
+      if (!mapShown) renderMap();
     }, 120);
   }
 }
@@ -202,14 +201,15 @@ window.addEventListener('resize', () => {
   }, 150);
 });
 
-function jumpToMapDay(dayNum) {
+function jumpToMapDay(dayNum, focusPoint) {
   switchTab('map');
   setMobileListVisible(false);
   currentType = 'ALL';
   currentDay = String(dayNum);
   document.querySelectorAll('.filter-btn').forEach(b => b.classList.toggle('active', b.dataset.type === 'ALL'));
   document.getElementById('day-select').value = String(dayNum);
-  renderMap();
+  map.invalidateSize({ pan: false });
+  renderMap(focusPoint);
 }
 
 function zoomToScenic(lat, lng) {
@@ -226,15 +226,38 @@ const COLORS = {
   "美食小吃": "#8c5a2b", "超市补给": "#2f6134", "雨天室内": "#3d4f5f",
   "备选": "#7c6a53", "机场": "#1c5550", "取车点": "#1c5550", "还车点": "#1c5550"
 };
-const gaodeRoad = L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
-  subdomains: ['1', '2', '3', '4'], maxZoom: 18, attribution: '底图：高德地图'
-});
-const gaodeSat = L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', {
-  subdomains: ['1', '2', '3', '4'], maxZoom: 18, attribution: '卫星影像：高德地图'
-});
-const map = L.map('map', { center: [19.12, 110.05], zoom: 8, layers: [gaodeRoad] });
+function gaodeLayer(satellite = false) {
+  const source = satellite ? 'webst' : 'webrd';
+  const style = satellite ? 'style=6' : 'lang=zh_cn&size=1&scale=1&style=8';
+  return L.tileLayer(`https://${source}0{s}.is.autonavi.com/appmaptile?${style}&x={x}&y={y}&z={z}`, {
+    subdomains: ['1', '2', '3', '4'], maxZoom: 18, attribution: '高德地图'
+  });
+}
+const gaodeRoad = gaodeLayer();
+const gaodeSat = gaodeLayer(true);
+function addMapZoom(view) {
+  L.control.zoom({
+    position: 'bottomleft', zoomInTitle: '放大地图', zoomOutTitle: '缩小地图'
+  }).addTo(view);
+}
+const map = L.map('map', { center: [19.12, 110.05], zoom: 8, layers: [gaodeRoad], zoomControl: false });
 window._leafletMap = map;
-L.control.layers({ "标准地图": gaodeRoad, "卫星影像": gaodeSat }).addTo(map);
+addMapZoom(map);
+const satelliteToggle = L.control({ position: 'topright' });
+satelliteToggle.onAdd = () => {
+  const button = L.DomUtil.create('button', 'satellite-toggle');
+  button.innerHTML = `<svg class="ico-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 8 10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>卫星图`;
+  button.setAttribute('aria-pressed', 'false');
+  L.DomEvent.disableClickPropagation(button);
+  button.addEventListener('click', () => {
+    const enable = !map.hasLayer(gaodeSat);
+    map.removeLayer(enable ? gaodeRoad : gaodeSat);
+    map.addLayer(enable ? gaodeSat : gaodeRoad);
+    button.setAttribute('aria-pressed', String(enable));
+  });
+  return button;
+};
+satelliteToggle.addTo(map);
 
 const legend = L.control({ position: 'bottomright' });
 legend.onAdd = function() {
@@ -303,9 +326,9 @@ function pointDetails(p) {
 
 document.querySelector('.filter-btn[data-type="ALL"]').textContent = `全部 (${POINTS.length})`;
 
-function makeIcon(p) {
+function makeIcon(p, day = p.day) {
   const bg = COLORS[p.type] || '#3d4f5f';
-  let label = p.day, special = false;
+  let label = day, special = false;
   if (p.type === '200-300档酒店') { label = '宿'; special = true; }
   else if (p.type === '300-500档酒店') { label = '优'; special = true; }
   else if (p.type === '美食小吃') { label = '食'; special = true; }
@@ -322,7 +345,8 @@ function makeIcon(p) {
   });
 }
 
-function renderMap() {
+function renderMap(focusPoint) {
+  if (panelMap.classList.contains('active')) mapShown = true;
   markerLayer.clearLayers();
   routeLayer.clearLayers();
   const listEl = document.getElementById('list');
@@ -330,21 +354,23 @@ function renderMap() {
 
   const guide = currentDay === 'ALL' ? null : DAILY_GUIDES[Number(currentDay) - 1];
   const sharedStops = guide && new Set([...guide.spots, ...guide.foods, ...guide.supplies, ...guide.rainSpots].map(p => p.id));
-  const noHotel = g => g.stay === '返程' || g.stay.startsWith('火车');
   const filtered = POINTS.filter(p => (currentType === 'ALL' || p.type === currentType) &&
-    (!guide || p.day === guide.day || sharedStops.has(p.id) ||
-      (!noHotel(guide) && p.type.endsWith('档酒店') && p.day === guide.hotelDay)));
+    (!guide || p.day === guide.day || sharedStops.has(p.id) || p.id === focusPoint?.id ||
+      (!isNoHotelDay(guide) && p.type.endsWith('档酒店') && p.day === guide.hotelDay)));
   const routePts = (guide ? guide.spots : POINTS).filter(p => ['机场', '取车点', '还车点', '景点'].includes(p.type));
   if (routePts.length >= 2 && (currentType === 'ALL' || currentType === '景点')) {
     L.polyline(routePts.map(p => [p.lat, p.lng]), { color: '#1c5550', weight: 3, opacity: 0.55, dashArray: '6, 6' }).addTo(routeLayer);
   }
 
   let lastDay = null;
+  let focusMarker;
   const bounds = [];
 
   filtered.forEach(p => {
     const zOff = p.type === '300-500档酒店' ? 450 : (p.type === '200-300档酒店' ? 400 : (p.type === '美食小吃' ? 300 : 150));
-    const m = L.marker([p.lat, p.lng], { icon: makeIcon(p), zIndexOffset: zOff }).addTo(markerLayer);
+    const displayedDay = guide ? guide.day : p.day;
+    const m = L.marker([p.lat, p.lng], { icon: makeIcon(p, displayedDay), title: p.name, zIndexOffset: zOff }).addTo(markerLayer);
+    if (p.id === focusPoint?.id) focusMarker = m;
     const extraMeta = p.price ? `<div><strong>历史参考价：</strong>${p.price} · ${p.rating}，新日期请重新查询</div>` : '';
     const navTarget = parseNavTarget(p.amap_nav_url, { lat: p.lat, lng: p.lng, name: p.name });
     const ctripBtn = p.ctrip_url ? `<a class="popup-btn primary" href="${p.ctrip_url}" target="_blank" rel="noopener">携程预订</a>` : '';
@@ -355,7 +381,7 @@ function renderMap() {
       secondaryCls: 'popup-btn outline'
     });
     m.bindPopup(`
-      <div class="popup-title">Day ${p.day} · ${p.name}</div>
+      <div class="popup-title">Day ${displayedDay} · ${p.name}</div>
       <div class="popup-meta">
         ${extraMeta}
         <div><strong>地址：</strong>${p.addr}</div>
@@ -366,10 +392,9 @@ function renderMap() {
         ${ctripBtn}
         ${popupNav}
       </div>
-    `, { maxWidth: 360, maxHeight: 360 });
+    `, { maxWidth: 360, maxHeight: Math.min(360, Math.max(100, (map.getSize().y || window.innerHeight) - 180)), autoPanPaddingBottomRight: [12, 76] });
     bounds.push([p.lat, p.lng]);
 
-    const displayedDay = guide ? guide.day : p.day;
     if (displayedDay !== lastDay) {
       const dm = DAY_META[displayedDay];
       const dh = document.createElement('div');
@@ -407,7 +432,10 @@ function renderMap() {
     listEl.appendChild(item);
   });
 
-  if (bounds.length > 1) map.fitBounds(bounds, { padding: [36, 36] });
+  if (focusMarker) {
+    map.setView(focusMarker.getLatLng(), 16, { animate: false });
+    focusMarker.setZIndexOffset(1000).openPopup();
+  } else if (bounds.length > 1) map.fitBounds(bounds, { padding: [36, 36] });
   else if (bounds.length === 1) map.setView(bounds[0], 14);
 }
 
@@ -430,6 +458,13 @@ function isNoHotelDay(g) {
   return g.stay === '返程' || g.stay.startsWith('火车');
 }
 
+const routeActions = {
+  fit: ['全程', 'M3 7V4h4m10 0h4v3M3 17v3h4m10 0h4v-3M6 14l4-5 4 5 4-5'],
+  locate: ['我的位置', 'M12 2v3m0 14v3M2 12h3m14 0h3M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z'],
+  parking: ['停车', 'M8 3h8q5 0 5 5v8q0 5-5 5H8q-5 0-5-5V8q0-5 5-5ZM10 17V7h3a3 3 0 0 1 0 6h-3'],
+  expand: ['全屏', 'M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6']
+};
+
 function dailyMapFigure(g) {
   const image = dailyMapImage(g.day);
   const label = g.day === 10 ? '机动日住宿片区图' : '当日路线图';
@@ -437,11 +472,34 @@ function dailyMapFigure(g) {
     : g.day === 14 ? '上午在 A 火山口和 B 市区文化线之间择一；傍晚回骑楼片区。'
     : g.day === 20 ? '7座车停珠海酒店车库，轻装走横琴口岸往返澳门，未满21岁勿入娱乐场。'
     : '数字表示游览顺序，字母是备选，住宿仅标片区。线路按路网估算，开车请用当天的停车场导航。';
-  return `<figure class="daily-map">
-    <a class="daily-map-original" href="${image}" target="_blank" rel="noopener">
-      <img src="${image}" width="480" height="397" loading="lazy" decoding="async" alt="第 ${g.day} 天${label}：${g.route}">
-      <span>放大查看${label} ↗</span>
-    </a>
+  const stops = routeStops(g.day);
+  return `<figure class="daily-map" data-route="${g.day}">
+    <div class="route-live">
+      <div class="route-canvas" aria-label="第 ${g.day} 天高德互动地图"></div>
+      <div class="route-toolbar">
+        ${Object.entries(routeActions).filter(([action]) => action !== 'parking' || g.parking.some(pk => pk.lat && pk.lng))
+          .map(([action, [text, path]]) => `<button data-action="${action}"${action === 'parking' ? ' aria-pressed="false"' : ''}>
+            <svg class="ico-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><span>${text}</span>
+          </button>`).join('')}
+      </div>
+      <div class="route-status" role="status"></div>
+    </div>
+    <div class="route-image" hidden>
+      <a href="${image}" target="_blank" rel="noopener" tabindex="-1">
+        <img src="${image}" width="1200" height="993" loading="lazy" decoding="async" alt="第 ${g.day} 天${label}：${g.route}">
+      </a>
+      ${stops.map(({name, x, y, width, dotX, dotY}, i) => `
+        <button class="route-hit" data-stop="${i}" aria-label="${name}" aria-haspopup="dialog"
+          style="left:${x/6}%;top:${(y-16)/4.96}%;width:${width/6}%;height:${32/4.96}%;--dot-x:${100*(dotX-x)/width}%;--dot-y:${100*(dotY-y+16)/32}%"></button>`).join('')}
+    </div>
+    <div class="route-links">
+      <button class="text-btn" data-action="mode">切换离线图</button>
+      <a href="${image}" target="_blank" rel="noopener">放大原图 ↗</a>
+    </div>
+    <div class="route-choices" aria-label="路线地点">
+      ${stops.map(({name, label}, i) => `<button data-stop="${i}" aria-haspopup="dialog"><b>${label}</b>${name}</button>`).join('')}
+    </div>
+    <p class="route-hint" role="status"></p>
     <figcaption>${note}</figcaption>
   </figure>`;
 }
@@ -793,6 +851,8 @@ let followToday = !(forcedDay >= 1 && forcedDay <= TRIP_DAYS);
 let userPos = null;
 
 const TI = {
+  car: '<path d="m4 10 2-6h12l2 6M3 17v3m18-3v3M6 13h2m8 0h2"/><rect x="2" y="9" width="20" height="8" rx="2"/>',
+  sunset: '<path d="M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 2v6m-3-3 3 3 3-3M3 9l2 2m16-2-2 2"/>',
   spot: '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/>',
   plane: '<path d="M10.5 13.5 3 11l1.5-1.5 8 .5 4.5-4.5a2.1 2.1 0 0 1 3 3L15.5 13l.5 8L14.5 22.5 12 15"/><path d="M6 18l2-2"/>',
   food: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/>',
@@ -876,7 +936,21 @@ const todayEls = {
   locateBtn: document.getElementById('locate-btn'),
   mapBtn: document.getElementById('today-map-btn')
 };
-todayEls.mapBtn.innerHTML = ICO_MAP + '<span>地图上看</span>';
+todayEls.mapBtn.textContent = '查看地图 →';
+const calendarArrows = document.querySelectorAll('.calendar-arrow');
+function syncCalendarArrows() {
+  const { scrollLeft, clientWidth, scrollWidth } = todayEls.strip;
+  calendarArrows[0].disabled = scrollLeft <= 1;
+  calendarArrows[1].disabled = scrollLeft + clientWidth >= scrollWidth - 1;
+}
+calendarArrows.forEach(btn => btn.addEventListener('click', () => {
+  todayEls.strip.scrollBy({
+    left: Number(btn.dataset.scroll) * todayEls.strip.clientWidth * 0.85,
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+  });
+}));
+todayEls.strip.addEventListener('scroll', syncCalendarArrows);
+new ResizeObserver(syncCalendarArrows).observe(todayEls.strip);
 todayEls.locateBtn.innerHTML = tsvg('locate') + '<span>用我的位置</span>';
 
 function placeRow(pl) {
@@ -911,25 +985,33 @@ function renderToday() {
   const live = TRIP_DAY === selectedDay;
   const hotel = bookedHotel(g.hotelDay);
   document.getElementById('today-focus').innerHTML = renderDayFocusHtml(g);
-  document.getElementById('today-route-map').innerHTML = dailyMapFigure(g);
+  const route = document.getElementById('today-route-map');
+  if (route.firstElementChild?.dataset.route !== String(g.day)) {
+    if (route.firstElementChild) unwatchRoute(route.firstElementChild);
+    route.innerHTML = dailyMapFigure(g);
+    watchRoute(route.firstElementChild);
+  }
 
+  const stripFocused = todayEls.strip.contains(document.activeElement);
   todayEls.strip.innerHTML = DAILY_GUIDES.map(d => {
     const segs = d.city.split(' · ');
-    return `<button class="day-chip${d.day === selectedDay ? ' active' : ''}${d.day === TRIP_DAY ? ' is-today' : ''}" data-day="${d.day}">
-      <span class="dc-d">${d.date.split(' ')[0]}</span><span class="dc-n">${d.day}</span><span class="dc-c">${segs[segs.length - 1]}</span></button>`;
+    return `<button class="day-chip${d.day === selectedDay ? ' active' : ''}${d.day === TRIP_DAY ? ' is-today' : ''}" data-day="${d.day}" aria-pressed="${d.day === selectedDay}" aria-label="第${d.day}天 ${d.date} ${d.city}">
+      <span class="dc-d">DAY ${String(d.day).padStart(2, '0')}</span><span class="dc-n">${d.date.split(' ')[0]}</span><span class="dc-c">${segs[segs.length - 1]}</span></button>`;
   }).join('');
   const activeChip = todayEls.strip.querySelector('.day-chip.active');
   if (activeChip) {
+    if (stripFocused) activeChip.focus({ preventScroll: true });
     const sr = todayEls.strip.getBoundingClientRect(), cr = activeChip.getBoundingClientRect();
     todayEls.strip.scrollLeft += cr.left - sr.left - (sr.width - cr.width) / 2;
   }
+  syncCalendarArrows();
 
   let msg, back = '';
-  if (dayOffset < 0) msg = `距 1 月 2 日出发还有 ${-dayOffset} 天。出发后打开，这里会自动显示当天的安排。`;
+  if (dayOffset < 0) msg = `距出发还有 <strong>${-dayOffset}</strong> 天`;
   else if (TRIP_DAY) {
-    msg = live ? `今天是行程第 ${TRIP_DAY} 天，当前时间段仅供参考。` : `正在查看第 ${selectedDay} 天的安排。`;
+    msg = live ? `今天 · 第 ${TRIP_DAY} 天` : '';
     if (!live) back = `<button class="text-btn" data-day="${TRIP_DAY}">回到今天 →</button>`;
-  } else msg = '这次行程已经结束，可以回看每天的安排。';
+  } else msg = '行程已结束';
   todayEls.status.innerHTML = `<span>${msg}</span>${back}`;
 
   const stayLabel = selectedDay === TRIP_DAYS ? '返沪' : (selectedDay === 15 ? '转场火车' : '今晚住');
@@ -937,18 +1019,18 @@ function renderToday() {
     ? '白云机场同店还车、6人同飞上海'
     : (selectedDay === 15 ? '海口站还车、晚班卧铺赴广州白云站' : (hotel ? hotel.name : g.stay));
   todayEls.hero.innerHTML = `
-    <div class="hero-kicker"><span>第 ${g.day} 天 · 共 ${TRIP_DAYS} 天${g.day >= 16 ? ' · 大湾区段' : ' · 海南段'}</span><span>${g.date}</span></div>
-    <h2>${dm.title}</h2>
+    <div class="hero-kicker"><b>DAY ${String(g.day).padStart(2, '0')} / ${TRIP_DAYS}</b>${g.date} · ${g.day >= 16 ? '大湾区 · 6人' : '海南东线 · 4人'}</div>
+    <h2>${dm.title.replaceAll('—', ' · ')}</h2>
     <p>${g.route}</p>
     <div class="today-facts">
-      <div class="today-fact"><div class="tf-k">开车</div><div class="tf-v">${g.drive}</div></div>
-      <div class="today-fact"><div class="tf-k">${stayLabel}</div><div class="tf-v">${stayValue}</div></div>
+      <div class="today-fact">${tsvg('car')}<div><div class="tf-k">交通</div><div class="tf-v">${g.drive}</div></div></div>
+      <div class="today-fact">${isNoHotelDay(g) ? ICO_NAV : tsvg('bed')}<div><div class="tf-k">${stayLabel}</div><div class="tf-v">${stayValue}</div></div></div>
     </div>`;
 
   const sunTime = (g.sunset.match(/(\d{1,2}):(\d{2})/) || []);
   const showSun = sunTime[1] && +sunTime[1] >= 17;
   todayEls.sun.style.display = showSun ? '' : 'none';
-  todayEls.sun.textContent = showSun ? `日落约 ${sunTime[0]}` : '';
+  todayEls.sun.innerHTML = showSun ? `${tsvg('sunset')} 日落约 ${sunTime[0]}` : '';
 
   const meals = splitMeals(g.meals);
   const night = [meals.dinner ? '晚饭：' + meals.dinner : '', !isNoHotelDay(g) ? '住：' + (hotel ? hotel.name : g.stay) : ''].filter(Boolean).join('<br>');
@@ -1070,7 +1152,7 @@ function renderToday() {
     const hospTarget = { type: 'nav', lat: hospital.lat, lng: hospital.lng, name: hospital.name, city: '海南' };
     todayEls.locLine.textContent = `已定位（误差约 ${Math.round(userPos.acc)} 米）。` +
       (first ? `离「${first.name}」${fmtDist(distKm(userPos, first))}（直线）。` : '') +
-      (far ? '你现在不在海南，距离仅供参考。' : '');
+      (far ? '你离行程区域较远，距离仅供参考。' : '');
     todayEls.nearby.innerHTML = `
       <div class="place-row">
         <div class="place-ico">${tsvg('hospital')}</div>
@@ -1098,20 +1180,93 @@ document.getElementById('nav-provider-switch')?.addEventListener('click', e => {
   renderToday();
 });
 
-function setLocLine(text) { todayEls.locLine.textContent = text; }
-function locate(silent) {
-  if (!navigator.geolocation) { if (!silent) setLocLine('这个浏览器不支持定位，可以直接用下方百度或高德搜索。'); return; }
-  if (!window.isSecureContext) { if (!silent) setLocLine('需要用 https 网址打开才能定位，可以直接用下方百度或高德搜索。'); return; }
-  if (!silent) setLocLine('正在定位…');
+const stopSheet = document.getElementById('stop-sheet');
+const stopOptions = document.getElementById('stop-options');
+const stopDistance = document.getElementById('stop-distance');
+const stopLocate = document.getElementById('stop-locate');
+const stopMap = document.getElementById('stop-map');
+const stopPoint = () => POINTS.find(p => p.id === Number(stopOptions.value));
+
+function updateStopDistance() {
+  const p = stopPoint();
+  stopDistance.textContent = userPos && p
+    ? `直线距离：${fmtDist(distKm(userPos, p))} · 定位误差约 ${Math.round(userPos.acc)} 米`
+    : '';
+}
+
+function renderStop() {
+  const p = stopPoint();
+  stopMap.parentElement.hidden = !p;
+  updateStopDistance();
+  document.getElementById('stop-content').innerHTML = p ? `
+    <h3>${p.name}</h3>
+    <p>${p.addr}</p>
+    <div class="stop-tools">${mapPairHtml(parseNavTarget(p.amap_nav_url, p), {
+      primaryCls: 'btn-nav-sm', secondaryCls: 'btn-nav-sm secondary', icon: true
+    })}</div>` : '';
+  document.getElementById('stop-extra').innerHTML = p ? `<p>${p.note}</p>${pointDetails(p)}` : '';
+  stopSheet.querySelector('.stop-body').scrollTop = 0;
+}
+
+document.addEventListener('click', e => {
+  const hit = e.target.closest('.daily-map [data-stop]');
+  if (!hit) return;
+  const day = hit.closest('.daily-map').dataset.route;
+  openStop(day, routeStops(day)[hit.dataset.stop]);
+});
+function openStop(day, { name, ids, stay }) {
+  const places = ids.map(id => POINTS.find(p => p.id === id));
+  const hotels = stay ? POINTS.filter(p => p.day === stay && p.type.endsWith('档酒店')) : [];
+  const picked = stay && bookedHotel(stay);
+  stopSheet.dataset.route = day;
+  document.getElementById('stop-day').textContent = `DAY ${day} · ${DAY_META[day].date}`;
+  document.getElementById('stop-title').textContent = name;
+  const area = document.getElementById('stop-area');
+  area.hidden = !stay;
+  area.textContent = '住宿片区仅供参考，请选择酒店并按订单核实门店和入口。';
+  stopOptions.replaceChildren();
+  if (!places.length && !picked) stopOptions.add(new Option('请选择住宿地点', ''));
+  for (const p of [...places, ...hotels]) {
+    stopOptions.add(new Option((picked?.id === p.id ? '已订 · ' : '') + p.name, p.id));
+  }
+  if (!places.length && picked) stopOptions.value = String(picked.id);
+  stopOptions.hidden = stopOptions.length === 1;
+  renderStop();
+  stopSheet.showModal();
+}
+stopOptions.addEventListener('change', renderStop);
+stopSheet.addEventListener('click', e => {
+  if (e.target === stopSheet) stopSheet.close();
+});
+stopMap.addEventListener('click', () => {
+  stopSheet.close();
+  closeRouteView();
+  jumpToMapDay(Number(stopSheet.dataset.route), stopPoint());
+});
+stopLocate.innerHTML = tsvg('locate') + '测量距离';
+stopMap.innerHTML = ICO_MAP + '地图定位';
+stopLocate.addEventListener('click', () => locate(false));
+
+function setLocLine(text) {
+  todayEls.locLine.textContent = text;
+  if (stopSheet.open) stopDistance.textContent = text;
+}
+function locate(silent, report = setLocLine, onLocated) {
+  if (!navigator.geolocation) { if (!silent) report('浏览器不支持定位，可直接使用百度或高德地图。'); return; }
+  if (!window.isSecureContext) { if (!silent) report('请用 HTTPS 网址打开以使用定位，或直接使用百度或高德地图。'); return; }
+  if (!silent) report('正在定位…');
   navigator.geolocation.getCurrentPosition(pos => {
     const p = wgs84ToGcj02(pos.coords.latitude, pos.coords.longitude);
     userPos = { lat: p.lat, lng: p.lng, acc: pos.coords.accuracy };
+    if (stopSheet.open) updateStopDistance();
+    for (const route of activeRoutes.values()) route.showPosition();
+    onLocated?.();
     renderToday();
   }, err => {
     if (silent) return;
-    setLocLine(err.code === 1
-      ? '没有拿到定位权限。可在手机设置里允许浏览器使用位置，或直接用下方百度或高德搜索。'
-      : '暂时没定位成功，可以稍后再试，或直接用下方百度或高德搜索。');
+    report(err.code === 1
+      ? '未获得定位权限。请在手机设置里允许浏览器使用位置，或直接使用百度或高德地图。'
+      : '暂时无法定位，请稍后再试，或直接使用百度或高德地图。');
   }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 120000 });
 }
 todayEls.locateBtn.addEventListener('click', () => locate(false));
@@ -1168,6 +1323,7 @@ document.addEventListener('click', e => {
   if (String(booked[stay]) === b.dataset.id) delete booked[stay];
   else booked[stay] = +b.dataset.id;
   localStorage.setItem(BOOKED_KEY, JSON.stringify(booked));
+  for (const route of activeRoutes.values()) route.drawStops();
   refreshPickButtons();
   renderToday();
 });
@@ -1194,6 +1350,7 @@ function refreshClock() {
     if (!flag && current) row.querySelector('.now-text').insertAdjacentHTML('afterbegin', '<span class="now-flag">现在</span><br>');
   });
 }
+document.querySelectorAll('#itinerary-cards .daily-map').forEach(watchRoute);
 refreshPickButtons();
 renderToday();
 setInterval(refreshClock, 30000);

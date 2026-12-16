@@ -1,7 +1,8 @@
-const VERSION = 'hainan-trip-v16-gba-24days';
+const VERSION = 'hainan-trip-v20-map-controls';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './assets/css/styles.css', './assets/js/trip-data.js', './assets/js/app.js',
+  './assets/images/coast.svg', './assets/js/route-stops.js', './assets/js/route-map.js',
   './assets/icons/icon.svg', './assets/icons/icon-192.png', './assets/icons/icon-512.png',
   './assets/vendor/leaflet/leaflet.js', './assets/vendor/leaflet/leaflet.css',
   './assets/vendor/leaflet/images/layers.png', './assets/vendor/leaflet/images/layers-2x.png',
