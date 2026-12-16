@@ -1,4 +1,4 @@
-const VERSION = 'hainan-trip-v15-focus-bookings-shimei-buffer';
+const VERSION = 'hainan-trip-v16-gba-24days';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './assets/css/styles.css', './assets/js/trip-data.js', './assets/js/app.js',
@@ -9,7 +9,7 @@ const SHELL = [
   './assets/vendor/leaflet/images/marker-shadow.png',
   './assets/images/scenic-maps/daxiaodongtian.jpg', './assets/images/scenic-maps/nanshan.jpg',
   './assets/images/scenic-maps/volcano.jpg', './assets/images/scenic-maps/hainan-museum.jpg',
-  ...Array.from({ length: 15 }, (_, i) => `./assets/images/daily-maps/day-${String(i + 1).padStart(2, '0')}.png`)
+  ...Array.from({ length: 24 }, (_, i) => `./assets/images/daily-maps/day-${String(i + 1).padStart(2, '0')}.png`)
 ];
 const TILE_CACHE = 'hainan-tiles-v1';
 const TILE_LIMIT = 800;

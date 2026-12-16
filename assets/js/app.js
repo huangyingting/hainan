@@ -330,9 +330,10 @@ function renderMap() {
 
   const guide = currentDay === 'ALL' ? null : DAILY_GUIDES[Number(currentDay) - 1];
   const sharedStops = guide && new Set([...guide.spots, ...guide.foods, ...guide.supplies, ...guide.rainSpots].map(p => p.id));
+  const noHotel = g => g.stay === '返程' || g.stay.startsWith('火车');
   const filtered = POINTS.filter(p => (currentType === 'ALL' || p.type === currentType) &&
     (!guide || p.day === guide.day || sharedStops.has(p.id) ||
-      (guide.stay !== '返程' && p.type.endsWith('档酒店') && p.day === guide.hotelDay)));
+      (!noHotel(guide) && p.type.endsWith('档酒店') && p.day === guide.hotelDay)));
   const routePts = (guide ? guide.spots : POINTS).filter(p => ['机场', '取车点', '还车点', '景点'].includes(p.type));
   if (routePts.length >= 2 && (currentType === 'ALL' || currentType === '景点')) {
     L.polyline(routePts.map(p => [p.lat, p.lng]), { color: '#1c5550', weight: 3, opacity: 0.55, dashArray: '6, 6' }).addTo(routeLayer);
@@ -425,11 +426,16 @@ function dailyMapImage(day) {
   return `assets/images/daily-maps/day-${String(day).padStart(2, '0')}.png`;
 }
 
+function isNoHotelDay(g) {
+  return g.stay === '返程' || g.stay.startsWith('火车');
+}
+
 function dailyMapFigure(g) {
   const image = dailyMapImage(g.day);
   const label = g.day === 10 ? '机动日住宿片区图' : '当日路线图';
   const note = g.day === 10 ? '仅示石梅湾住宿片区，不是酒店定位。今天不设固定路线。'
     : g.day === 14 ? '上午在 A 火山口和 B 市区文化线之间择一；傍晚回骑楼片区。'
+    : g.day === 20 ? '7座车停珠海酒店车库，轻装走横琴口岸往返澳门，未满21岁勿入娱乐场。'
     : '数字表示游览顺序，字母是备选，住宿仅标片区。线路按路网估算，开车请用当天的停车场导航。';
   return `<figure class="daily-map">
     <a class="daily-map-original" href="${image}" target="_blank" rel="noopener">
@@ -468,7 +474,11 @@ const STAY_LABELS = {
   1: "1/2—1/3（1晚）· 崖州 / 南山", 2: "1/3—1/5（2晚）· 三亚湾", 4: "1/5—1/6（1晚）· 亚龙湾",
   5: "1/6—1/7（1晚）· 海棠湾", 6: "1/7—1/8（1晚）· 陵水清水湾", 7: "1/8—1/9（1晚）· 陵水香水湾",
   8: "1/9—1/12（3晚）· 万宁石梅湾（含Day 10机动）", 11: "1/12—1/13（1晚）· 琼海博鳌",
-  12: "1/13—1/14（1晚）· 文昌市区", 13: "1/14—1/16（2晚）· 海口市区"
+  12: "1/13—1/14（1晚）· 文昌市区", 13: "1/14—1/16（2晚）· 海口市区",
+  16: "1/17—1/18（1晚）· 广州番禺万博（6人3间房）",
+  17: "1/18—1/19（1晚）· 开平赤坎华侨古镇（6人3间房）",
+  18: "1/19—1/22（3晚）· 珠海横琴 / 拱北情侣路（6人3间房）",
+  21: "1/22—1/25（3晚）· 广州珠江新城 / 天河CBD（6人3间房）"
 };
 
 function renderHotelTiersHtml(hd) {
@@ -499,13 +509,15 @@ function renderHotelTiersHtml(hd) {
 }
 
 function renderItineraryHotelsHtml(g) {
-  if (g.stay === '返程') return '';
+  if (isNoHotelDay(g)) return '';
   const hd = g.hotelDay;
   if (g.day === hd) {
     const label = STAY_LABELS[hd] || g.stay;
     const extraNote = hd === 8
       ? '价格为历史参考，请按 1/9 入住、1/12 退房（3晚）核对两间房房态及停车政策；若 1/15 返程则取消 Day 10 机动、只订 2 晚。'
-      : '价格为历史参考，请按当天入住/退房日期核对两间房房态及停车政策。';
+      : hd >= 16
+        ? '大湾区段为 6 人（3 间房），价格为历史参考；出发前请核对实时房态与 7 座 MPV 免费停车及限高。'
+        : '价格为历史参考，请按当天入住/退房日期核对两间房房态及停车政策。';
     return `
       <div class="hotel-section" id="hotel-card-${hd}">
         <div class="hotel-section-head">
@@ -527,6 +539,17 @@ function renderItineraryHotelsHtml(g) {
 const jumpBar = document.getElementById('day-jump-bar');
 const itinEl = document.getElementById('itinerary-cards');
 DAILY_GUIDES.forEach(g => {
+  if (g.day === 16) {
+    const sep = document.createElement('div');
+    sep.className = 'hero-banner';
+    sep.style.margin = '26px 0 18px';
+    sep.innerHTML = `
+      <div class="hero-kicker">PHASE 2 · DAY 16 — DAY 24 · 广佛开平珠澳 9 天大环线</div>
+      <h2>第二段 · 6人合体大湾区独占体验（0 异地还车费 · 不与上海雷同）</h2>
+      <p>白云机场同店取还粤 A 7 座 MPV，全程<strong>番禺会友 → 顺德美食 → 世界遗产开平碉楼 &amp; 赤坎打铁花 → 珠海太空中心 &amp; 港珠澳大桥 → 澳门 1 日轻装 → 广州南越王真墓 / 陈家祠 / 白鹅潭非遗馆 / 珠江夜游 → 佛山高桩醒狮</strong>，最后 6 人从白云机场同飞上海。</p>
+    `;
+    itinEl.appendChild(sep);
+  }
   const pill = document.createElement('a');
   pill.className = 'day-pill';
   pill.href = '#day-card-' + g.day;
@@ -909,13 +932,17 @@ function renderToday() {
   } else msg = '这次行程已经结束，可以回看每天的安排。';
   todayEls.status.innerHTML = `<span>${msg}</span>${back}`;
 
+  const stayLabel = selectedDay === TRIP_DAYS ? '返沪' : (selectedDay === 15 ? '转场火车' : '今晚住');
+  const stayValue = selectedDay === TRIP_DAYS
+    ? '白云机场同店还车、6人同飞上海'
+    : (selectedDay === 15 ? '海口站还车、晚班卧铺赴广州白云站' : (hotel ? hotel.name : g.stay));
   todayEls.hero.innerHTML = `
-    <div class="hero-kicker"><span>第 ${g.day} 天 · 共 ${TRIP_DAYS} 天</span><span>${g.date}</span></div>
+    <div class="hero-kicker"><span>第 ${g.day} 天 · 共 ${TRIP_DAYS} 天${g.day >= 16 ? ' · 大湾区段' : ' · 海南段'}</span><span>${g.date}</span></div>
     <h2>${dm.title}</h2>
     <p>${g.route}</p>
     <div class="today-facts">
       <div class="today-fact"><div class="tf-k">开车</div><div class="tf-v">${g.drive}</div></div>
-      <div class="today-fact"><div class="tf-k">${selectedDay === TRIP_DAYS ? '返程' : '今晚住'}</div><div class="tf-v">${selectedDay === TRIP_DAYS ? '海口站还车、乘火车' : (hotel ? hotel.name : g.stay)}</div></div>
+      <div class="today-fact"><div class="tf-k">${stayLabel}</div><div class="tf-v">${stayValue}</div></div>
     </div>`;
 
   const sunTime = (g.sunset.match(/(\d{1,2}):(\d{2})/) || []);
@@ -924,7 +951,7 @@ function renderToday() {
   todayEls.sun.textContent = showSun ? `日落约 ${sunTime[0]}` : '';
 
   const meals = splitMeals(g.meals);
-  const night = [meals.dinner ? '晚饭：' + meals.dinner : '', g.stay !== '返程' ? '住：' + (hotel ? hotel.name : g.stay) : ''].filter(Boolean).join('<br>');
+  const night = [meals.dinner ? '晚饭：' + meals.dinner : '', !isNoHotelDay(g) ? '住：' + (hotel ? hotel.name : g.stay) : ''].filter(Boolean).join('<br>');
   const rows = [
     { k: '夜间', from: 0, to: 360, text: '建议休息；出发和游玩时间以实际情况为准。' },
     { k: '上午', from: 360, to: 690, text: g.morning },
@@ -941,7 +968,7 @@ function renderToday() {
   todayEls.bring.innerHTML = `<strong>记得带：</strong>${g.bring}`;
   todayEls.rain.innerHTML = `<strong>下雨 / 大风：</strong>${g.rain}`;
 
-  if (g.stay === '返程') {
+  if (isNoHotelDay(g)) {
     todayEls.hotelCard.style.display = 'none';
     todayEls.hotelCard.innerHTML = '';
   } else {
@@ -1000,7 +1027,7 @@ function renderToday() {
     sub: `停车：${pk.addr}`, details: parkingDetails([pk]), detailsLabel: '查看停车收费、状态与提示', lat: pk.lat, lng: pk.lng,
     nav: pk.amap_nav_url, navLabel: pk.lat ? '去停车' : '选停车'
   }));
-  if (g.stay !== '返程') {
+  if (!isNoHotelDay(g)) {
     places.push(hotel
       ? { kind: '今晚住', ico: 'bed', name: hotel.name, sub: hotel.addr, lat: hotel.lat, lng: hotel.lng, nav: hotel.amap_nav_url }
       : { kind: '今晚住', ico: 'bed', name: g.stay, sub: '还没选定酒店。订好后点「选酒店」标记一下，这里就能直接导航回去。', pick: g.hotelDay });
