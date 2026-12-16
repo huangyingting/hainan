@@ -433,6 +433,96 @@
   }
   .callout.rain { border-color: #d3dce4; background: var(--slate-soft); color: #2b3a47; }
 
+  .hotel-section {
+    margin-top: 16px;
+    padding-top: 15px;
+    border-top: 1px dashed var(--border-strong);
+  }
+  .hotel-section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .hotel-section-title {
+    font-family: var(--font-serif);
+    font-size: var(--fs-base);
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .hotel-note {
+    font-size: var(--fs-sm);
+    color: var(--ink-mute);
+    margin-bottom: 10px;
+  }
+  .hotel-tiers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+    gap: 12px;
+  }
+  .hotel-tier {
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    padding: 13px 14px;
+    border-radius: 10px;
+    min-width: 0;
+  }
+  .hotel-tier.upgrade {
+    background: var(--primary-soft);
+    border-color: #cfe0dd;
+  }
+  .hotel-tier-head {
+    font-weight: 700;
+    color: var(--ink);
+    font-size: var(--fs-sm);
+    margin-bottom: 6px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--border-strong);
+  }
+  .hotel-tier.upgrade .hotel-tier-head {
+    color: var(--primary-dark);
+    border-bottom-color: var(--primary);
+  }
+  .hotel-item {
+    padding: 9px 0;
+    border-bottom: 1px solid #ece7dc;
+  }
+  .hotel-item:last-child { border-bottom: none; padding-bottom: 2px; }
+  .hotel-item-name { font-weight: 700; color: var(--ink); line-height: 1.45; }
+  .hotel-item-meta { font-size: var(--fs-sm); color: var(--ink-soft); margin: 2px 0 7px; }
+  .hotel-item-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+  .hotel-picked-box {
+    background: var(--primary-soft);
+    border: 1px solid #b9d4d0;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+  }
+  .hotel-continue {
+    margin-top: 14px;
+    padding: 11px 14px;
+    border-radius: 10px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: var(--fs-sm);
+    color: var(--ink-soft);
+  }
+  .hotel-more { margin-top: 8px; }
+  .hotel-more summary {
+    color: var(--primary-dark);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    cursor: pointer;
+    padding: 6px 0;
+  }
+
   .route-flow {
     display: flex;
     flex-wrap: wrap;

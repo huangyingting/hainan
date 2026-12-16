@@ -1,4 +1,4 @@
-const VERSION = 'hainan-trip-v13-baidu-amap-nav';
+const VERSION = 'hainan-trip-v14-daily-hotels';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './assets/css/styles.css', './assets/js/trip-data.js', './assets/js/app.js',

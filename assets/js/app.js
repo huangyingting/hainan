@@ -440,6 +440,70 @@ function dailyMapFigure(g) {
   </figure>`;
 }
 
+const BOOKED_KEY = 'hainan_booked_hotel_v1';
+const booked = JSON.parse(localStorage.getItem(BOOKED_KEY) || '{}');
+const bookedHotel = hd => POINTS.find(p => p.id === booked[hd]) || null;
+
+const STAY_LABELS = {
+  1: "1/2—1/3（1晚）· 崖州 / 南山", 2: "1/3—1/5（2晚）· 三亚湾", 4: "1/5—1/6（1晚）· 亚龙湾",
+  5: "1/6—1/7（1晚）· 海棠湾", 6: "1/7—1/8（1晚）· 陵水清水湾", 7: "1/8—1/9（1晚）· 陵水香水湾",
+  8: "1/9—1/11（2晚）· 万宁石梅湾", 10: "1/11—1/12（1晚）· 琼海博鳌",
+  11: "1/12—1/13（1晚）· 文昌市区", 12: "1/13—1/16（3晚）· 海口市区"
+};
+
+function renderHotelTiersHtml(hd) {
+  const t1 = POINTS.filter(p => p.day === hd && p.type === '200-300档酒店');
+  const t2 = POINTS.filter(p => p.day === hd && p.type === '300-500档酒店');
+  const renderTier = arr => arr.map(h => `
+    <div class="hotel-item">
+      <div class="hotel-item-name">${h.name}</div>
+      <div class="hotel-item-meta">历史参考 ${h.price} · ${h.rating} · 停车政策待确认</div>
+      <div class="hotel-item-actions">
+        <a class="chip-link" href="${h.ctrip_url}" target="_blank" rel="noopener">携程查实时房态</a>
+        ${mapPairHtml(parseNavTarget(h.amap_nav_url, { lat: h.lat, lng: h.lng, name: h.name }), { baiduLabel: '百度导航', amapLabel: '高德导航' })}
+        <button type="button" class="chip-link pick-hotel" data-stay="${hd}" data-id="${h.id}" style="cursor:pointer;font-family:inherit;"></button>
+      </div>
+    </div>
+  `).join('') || '<div class="hotel-item-meta">—</div>';
+  return `
+    <div class="hotel-tiers">
+      <div class="hotel-tier">
+        <div class="hotel-tier-head">200—300 元经济舒适档</div>
+        ${renderTier(t1)}
+      </div>
+      <div class="hotel-tier upgrade">
+        <div class="hotel-tier-head">300—500 元品质升级档</div>
+        ${renderTier(t2)}
+      </div>
+    </div>`;
+}
+
+function renderItineraryHotelsHtml(g) {
+  if (g.stay === '返程') return '';
+  const hd = g.hotelDay;
+  if (g.day === hd) {
+    const label = STAY_LABELS[hd] || g.stay;
+    const extraNote = hd === 12
+      ? '价格为历史参考，请按实际入住/退房日期核对两间房房态及停车政策；若 1/15 返程则只订 2 晚。'
+      : '价格为历史参考，请按当天入住/退房日期核对两间房房态及停车政策。';
+    return `
+      <div class="hotel-section" id="hotel-card-${hd}">
+        <div class="hotel-section-head">
+          <span class="hotel-section-title">当晚住宿建议 · ${label}</span>
+          <span class="pill">两档备选 · 可点「订了这家」标记</span>
+        </div>
+        <div class="hotel-note">${extraNote}</div>
+        ${renderHotelTiersHtml(hd)}
+      </div>`;
+  }
+  const picked = bookedHotel(hd);
+  return `
+    <div class="hotel-continue" data-continue-stay="${hd}">
+      <span><strong>续住不换酒店：</strong>${picked ? `已标记「${picked.name}」（与 Day ${hd} 同酒店）` : `继续住 Day ${hd} 同一酒店（${STAY_LABELS[hd] || g.stay}）`}</span>
+      <a class="chip-link" href="#hotel-card-${hd}">查看 Day ${hd} 备选酒店 ↑</a>
+    </div>`;
+}
+
 const jumpBar = document.getElementById('day-jump-bar');
 const itinEl = document.getElementById('itinerary-cards');
 DAILY_GUIDES.forEach(g => {
@@ -472,6 +536,7 @@ DAILY_GUIDES.forEach(g => {
     </div>
     <div class="callout"><strong>自带食物与贴士：</strong>${g.bring}</div>
     <div class="callout rain"><strong>下雨 / 大风备选：</strong>${g.rain}</div>
+    ${renderItineraryHotelsHtml(g)}
   `;
   itinEl.appendChild(card);
 });
@@ -555,51 +620,6 @@ PARKING_TABLE.forEach(pk => {
   parkList.appendChild(row);
 });
 
-const hotelWrap = document.getElementById('hotel-cards');
-const stayDays = [1, 2, 4, 5, 6, 7, 8, 10, 11, 12];
-const stayLabels = {
-  1: "1/2—1/3（1晚）· 崖州 / 南山", 2: "1/3—1/5（2晚）· 三亚湾", 4: "1/5—1/6（1晚）· 亚龙湾",
-  5: "1/6—1/7（1晚）· 海棠湾", 6: "1/7—1/8（1晚）· 陵水清水湾", 7: "1/8—1/9（1晚）· 陵水香水湾",
-  8: "1/9—1/11（2晚）· 万宁石梅湾", 10: "1/11—1/12（1晚）· 琼海博鳌",
-  11: "1/12—1/13（1晚）· 文昌市区", 12: "1/13—1/16（3晚）· 海口市区"
-};
-stayDays.forEach(d => {
-  const t1 = POINTS.filter(p => p.day === d && p.type === '200-300档酒店');
-  const t2 = POINTS.filter(p => p.day === d && p.type === '300-500档酒店');
-  const renderTier = (arr) => arr.map(h => `
-    <div style="padding:10px 0;border-bottom:1px solid #ece7dc;">
-      <div style="font-weight:700;color:var(--ink);">${h.name}</div>
-      <div style="font-size:var(--fs-sm);color:var(--ink-soft);margin:3px 0 7px;">历史参考 ${h.price} · ${h.rating} · 停车政策待确认</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <a class="chip-link" href="${h.ctrip_url}" target="_blank" rel="noopener">携程查实时房态</a>
-        ${mapPairHtml(parseNavTarget(h.amap_nav_url, { lat: h.lat, lng: h.lng, name: h.name }), { baiduLabel: '百度导航', amapLabel: '高德导航' })}
-        <button class="chip-link pick-hotel" data-stay="${d}" data-id="${h.id}" style="cursor:pointer;font-family:inherit;"></button>
-      </div>
-    </div>
-  `).join('') || '<div style="color:var(--ink-mute);font-size:var(--fs-sm);">—</div>';
-
-  const card = document.createElement('div');
-  card.className = 'card';
-  card.id = 'hotel-card-' + d;
-  card.innerHTML = `
-    <div class="card-head">
-      <span class="card-title">${stayLabels[d]}</span>
-      <button class="btn-primary btn-outline" onclick="jumpToMapDay(${d})">${ICO_MAP}<span>地图上看位置</span></button>
-    </div>
-    <div class="grid-2">
-      <div style="background:var(--surface-soft);border:1px solid var(--border);padding:15px;border-radius:10px;">
-        <div style="font-weight:700;color:var(--ink);margin-bottom:6px;padding-bottom:6px;border-bottom:2px solid var(--border-strong);">200—300 元经济舒适档</div>
-        ${renderTier(t1)}
-      </div>
-      <div style="background:var(--primary-soft);border:1px solid #cfe0dd;padding:15px;border-radius:10px;">
-        <div style="font-weight:700;color:var(--primary-dark);margin-bottom:6px;padding-bottom:6px;border-bottom:2px solid var(--primary);">300—500 元品质升级档</div>
-        ${renderTier(t2)}
-      </div>
-    </div>
-  `;
-  hotelWrap.appendChild(card);
-});
-
 const hospEl = document.getElementById('hospital-list');
 HOSPITALS.forEach(h => {
   const telClean = h.tel.replace(/-/g, '');
@@ -673,9 +693,6 @@ if (forcedDay >= 1 && forcedDay <= TRIP_DAYS) selectedDay = forcedDay;
 let followToday = !(forcedDay >= 1 && forcedDay <= TRIP_DAYS);
 
 let userPos = null;
-const BOOKED_KEY = 'hainan_booked_hotel_v1';
-const booked = JSON.parse(localStorage.getItem(BOOKED_KEY) || '{}');
-const bookedHotel = hd => POINTS.find(p => p.id === booked[hd]) || null;
 
 const TI = {
   spot: '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/>',
@@ -752,6 +769,7 @@ const todayEls = {
   timeline: document.getElementById('today-timeline'),
   bring: document.getElementById('today-bring'),
   rain: document.getElementById('today-rain'),
+  hotelCard: document.getElementById('today-hotel-card'),
   places: document.getElementById('today-places'),
   guides: document.getElementById('today-guides'),
   quick: document.getElementById('quick-grid'),
@@ -846,6 +864,41 @@ function renderToday() {
   }).join('');
   todayEls.bring.innerHTML = `<strong>记得带：</strong>${g.bring}`;
   todayEls.rain.innerHTML = `<strong>下雨 / 大风：</strong>${g.rain}`;
+
+  if (g.stay === '返程') {
+    todayEls.hotelCard.style.display = 'none';
+    todayEls.hotelCard.innerHTML = '';
+  } else {
+    todayEls.hotelCard.style.display = '';
+    const hd = g.hotelDay;
+    const isContinue = g.day !== hd;
+    const label = STAY_LABELS[hd] || g.stay;
+    const pickedHtml = hotel ? `
+      <div class="hotel-picked-box">
+        <div class="hotel-item-name">✓ 已标记入住：${hotel.name}</div>
+        <div class="hotel-item-meta">${hotel.addr} · 历史参考 ${hotel.price}</div>
+        <div class="hotel-item-actions">
+          <a class="chip-link" href="${hotel.ctrip_url}" target="_blank" rel="noopener">携程详情</a>
+          ${mapPairHtml(parseNavTarget(hotel.amap_nav_url, { lat: hotel.lat, lng: hotel.lng, name: hotel.name }), { baiduLabel: '百度回酒店', amapLabel: '高德回酒店' })}
+          <button type="button" class="chip-link pick-hotel" data-stay="${hd}" data-id="${hotel.id}" style="cursor:pointer;font-family:inherit;"></button>
+        </div>
+      </div>` : '';
+    const tiersHtml = renderHotelTiersHtml(hd);
+    const bodyHtml = hotel
+      ? `${pickedHtml}<details class="hotel-more"><summary>查看或更换其他备选酒店（${label}）</summary><div style="margin-top:10px;">${tiersHtml}</div></details>`
+      : isContinue
+        ? `<div class="hotel-note">今天继续住 <strong>Day ${hd}</strong> 同一酒店，不换住处。尚未标记已订酒店时，可在下方展开挑选。</div><details class="hotel-more"><summary>展开 ${label} 两档备选酒店</summary><div style="margin-top:10px;">${tiersHtml}</div></details>`
+        : `<div class="hotel-note">历史参考价，出发前请核对两间房房态、取消条款与停车政策；订好后点「订了这家」即可一键回酒店。</div>${tiersHtml}`;
+    todayEls.hotelCard.innerHTML = `
+      <div class="card-head">
+        <div>
+          <span class="card-title">${isContinue ? `今晚续住 · ${label}` : `今晚住宿建议 · ${label}`}</span>
+        </div>
+        <span class="pill">${isContinue ? `与 Day ${hd} 同酒店` : '两档备选'}</span>
+      </div>
+      ${bodyHtml}`;
+    refreshPickButtons();
+  }
 
   const clean = t => (t || '').replace(/🅿\s*/g, '');
   const places = [];
@@ -962,9 +1015,16 @@ todayEls.locateBtn.addEventListener('click', () => locate(false));
 todayEls.mapBtn.addEventListener('click', () => jumpToMapDay(selectedDay));
 
 function goPickHotel(hd) {
-  switchTab('budget');
+  const onToday = document.getElementById('panel-today').classList.contains('active');
+  if (onToday && DAILY_GUIDES[selectedDay - 1]?.hotelDay === +hd && todayEls.hotelCard.style.display !== 'none') {
+    const more = todayEls.hotelCard.querySelector('.hotel-more');
+    if (more) more.open = true;
+    todayEls.hotelCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  switchTab('itinerary');
   setTimeout(() => {
-    const card = document.getElementById('hotel-card-' + hd);
+    const card = document.getElementById('hotel-card-' + hd) || document.getElementById('day-card-' + hd);
     if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, 80);
 }
@@ -989,8 +1049,16 @@ function refreshPickButtons() {
     b.textContent = on ? '✓ 已订这家' : '订了这家';
     b.classList.toggle('primary', on);
   });
+  document.querySelectorAll('[data-continue-stay]').forEach(el => {
+    const hd = +el.dataset.continueStay;
+    const picked = bookedHotel(hd);
+    const span = el.querySelector('span');
+    if (span) {
+      span.innerHTML = `<strong>续住不换酒店：</strong>${picked ? `已标记「${picked.name}」（与 Day ${hd} 同酒店）` : `继续住 Day ${hd} 同一酒店（${STAY_LABELS[hd] || ''}）`}`;
+    }
+  });
 }
-hotelWrap.addEventListener('click', e => {
+document.addEventListener('click', e => {
   const b = e.target.closest('.pick-hotel');
   if (!b) return;
   const stay = b.dataset.stay;
