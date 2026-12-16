@@ -1,17 +1,19 @@
-name: Build Android APK
+name: Build & Release Android APK
 
 on:
   push:
     branches:
       - main
-      - master
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: android-apk
+  group: android-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -38,6 +40,17 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Compute release version
+        id: ver
+        run: |
+          BASE_VER=$(node -p 'require("./package.json").version.split(".").slice(0,2).join(".")')
+          VERSION="${BASE_VER}.${{ github.run_number }}"
+          TAG="v${VERSION}"
+          APK_NAME="hainan-trip-${TAG}.apk"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+
       - name: Install Capacitor dependencies
         run: npm install --no-audit --no-fund
 
@@ -48,16 +61,38 @@ jobs:
         run: |
           chmod +x android/gradlew
           cd android
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon -PversionCode=${{ github.run_number }} -PversionName=${{ steps.ver.outputs.version }}
 
       - name: Stage APK artifact
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/hainan-trip-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/${{ steps.ver.outputs.apk_name }}"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: hainan-trip-android-apk
-          path: dist/hainan-trip-debug.apk
+          path: dist/${{ steps.ver.outputs.apk_name }}
           retention-days: 30
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          APK_PATH: dist/${{ steps.ver.outputs.apk_name }}
+        run: |
+          NOTES=$(cat <<EOF
+          - **网页版（GitHub Pages）**：https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          - **安卓安装包（APK）**：直接下载下方附件 \`${{ steps.ver.outputs.apk_name }}\` 安装，无需解压；内置全部 24 天行程与离线路线图，支持直接覆盖升级。
+          EOF
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_PATH" --clobber
+          else
+            gh release create "$TAG" "$APK_PATH" \
+              --target "${{ github.sha }}" \
+              --title "海南大湾区自驾 ${TAG}" \
+              --notes "$NOTES" \
+              --generate-notes
+          fi
