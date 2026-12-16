@@ -427,9 +427,9 @@ function dailyMapImage(day) {
 
 function dailyMapFigure(g) {
   const image = dailyMapImage(g.day);
-  const label = g.day === 14 ? '机动日住宿片区图' : '当日路线图';
-  const note = g.day === 14 ? '仅示海口住宿片区，不是酒店定位。今天不设固定路线。'
-    : g.day === 13 ? '上午在 A 火山口和 B 市区文化线之间择一；傍晚回骑楼片区。'
+  const label = g.day === 10 ? '机动日住宿片区图' : '当日路线图';
+  const note = g.day === 10 ? '仅示石梅湾住宿片区，不是酒店定位。今天不设固定路线。'
+    : g.day === 14 ? '上午在 A 火山口和 B 市区文化线之间择一；傍晚回骑楼片区。'
     : '数字表示游览顺序，字母是备选，住宿仅标片区。线路按路网估算，开车请用当天的停车场导航。';
   return `<figure class="daily-map">
     <a class="daily-map-original" href="${image}" target="_blank" rel="noopener">
@@ -444,11 +444,31 @@ const BOOKED_KEY = 'hainan_booked_hotel_v1';
 const booked = JSON.parse(localStorage.getItem(BOOKED_KEY) || '{}');
 const bookedHotel = hd => POINTS.find(p => p.id === booked[hd]) || null;
 
+const BOOKING_KEY = 'hainan_trip_bookings_v1';
+const savedBookings = JSON.parse(localStorage.getItem(BOOKING_KEY) || '{}');
+
+function renderDayFocusHtml(g) {
+  const items = BOOKING_CHECKLIST.filter(b => b.day === g.day);
+  const bookingRow = items.length ? `
+    <div class="focus-bookings">
+      ${items.map(b => {
+        const done = !!savedBookings[b.id];
+        return `<button type="button" class="booking-pill${done ? ' done' : ''}" data-booking-toggle="${b.id}" title="${escAttr(b.channel + '：' + b.tip)}">${done ? '✓ 已约' : `预约提醒（${b.priority}）`} · ${b.name}</button>`;
+      }).join('')}
+    </div>` : '';
+  return `
+    <div class="focus-box">
+      <div class="focus-row"><span class="focus-badge">今日重点</span><span class="focus-main">${g.focus}</span></div>
+      ${g.skip ? `<div class="focus-row"><span class="focus-badge skip">可跳过</span><span class="focus-skip">${g.skip}</span></div>` : ''}
+      ${bookingRow}
+    </div>`;
+}
+
 const STAY_LABELS = {
   1: "1/2—1/3（1晚）· 崖州 / 南山", 2: "1/3—1/5（2晚）· 三亚湾", 4: "1/5—1/6（1晚）· 亚龙湾",
   5: "1/6—1/7（1晚）· 海棠湾", 6: "1/7—1/8（1晚）· 陵水清水湾", 7: "1/8—1/9（1晚）· 陵水香水湾",
-  8: "1/9—1/11（2晚）· 万宁石梅湾", 10: "1/11—1/12（1晚）· 琼海博鳌",
-  11: "1/12—1/13（1晚）· 文昌市区", 12: "1/13—1/16（3晚）· 海口市区"
+  8: "1/9—1/12（3晚）· 万宁石梅湾（含Day 10机动）", 11: "1/12—1/13（1晚）· 琼海博鳌",
+  12: "1/13—1/14（1晚）· 文昌市区", 13: "1/14—1/16（2晚）· 海口市区"
 };
 
 function renderHotelTiersHtml(hd) {
@@ -483,8 +503,8 @@ function renderItineraryHotelsHtml(g) {
   const hd = g.hotelDay;
   if (g.day === hd) {
     const label = STAY_LABELS[hd] || g.stay;
-    const extraNote = hd === 12
-      ? '价格为历史参考，请按实际入住/退房日期核对两间房房态及停车政策；若 1/15 返程则只订 2 晚。'
+    const extraNote = hd === 8
+      ? '价格为历史参考，请按 1/9 入住、1/12 退房（3晚）核对两间房房态及停车政策；若 1/15 返程则取消 Day 10 机动、只订 2 晚。'
       : '价格为历史参考，请按当天入住/退房日期核对两间房房态及停车政策。';
     return `
       <div class="hotel-section" id="hotel-card-${hd}">
@@ -524,6 +544,7 @@ DAILY_GUIDES.forEach(g => {
       </div>
       <button class="btn-primary" onclick="jumpToMapDay(${g.day})">${ICO_MAP}<span>地图上看当天</span></button>
     </div>
+    ${renderDayFocusHtml(g)}
     <div class="day-overview">
       ${dailyMapFigure(g)}
       <div>
@@ -642,6 +663,60 @@ HOSPITALS.forEach(h => {
     </div>
   `;
   hospEl.appendChild(row);
+});
+
+const bookingListEl = document.getElementById('booking-list');
+const bookingProgressEl = document.getElementById('booking-progress-pill');
+function renderBookingChecklist() {
+  if (!bookingListEl) return;
+  let doneCount = 0;
+  bookingListEl.innerHTML = BOOKING_CHECKLIST.map(b => {
+    const done = !!savedBookings[b.id];
+    if (done) doneCount++;
+    const pCls = b.priority === '主线必约' ? 'danger' : (b.priority === '备选按需约' ? '' : 'warm');
+    return `<label class="booking-item${done ? ' done' : ''}">
+      <input type="checkbox" data-booking-id="${b.id}" ${done ? 'checked' : ''}>
+      <div class="booking-item-main">
+        <div class="booking-item-head">
+          <span class="pill">Day ${b.day} · ${b.date}</span>
+          <span class="pill ${pCls}">${b.priority}</span>
+          <span class="booking-item-name">${b.name}</span>
+        </div>
+        <div class="booking-item-ch">渠道：${b.channel}</div>
+        <div class="booking-item-tip">${b.tip}</div>
+      </div>
+    </label>`;
+  }).join('');
+  if (bookingProgressEl) bookingProgressEl.textContent = `${doneCount} / ${BOOKING_CHECKLIST.length} 已处理`;
+}
+function syncBookingUI() {
+  renderBookingChecklist();
+  document.querySelectorAll('[data-booking-toggle]').forEach(btn => {
+    const id = btn.dataset.bookingToggle;
+    const b = BOOKING_CHECKLIST.find(x => x.id === id);
+    if (!b) return;
+    const done = !!savedBookings[id];
+    btn.classList.toggle('done', done);
+    btn.textContent = `${done ? '✓ 已约' : `预约提醒（${b.priority}）`} · ${b.name}`;
+  });
+}
+renderBookingChecklist();
+bookingListEl?.addEventListener('change', e => {
+  if (!e.target.matches('input[data-booking-id]')) return;
+  const id = e.target.dataset.bookingId;
+  if (e.target.checked) savedBookings[id] = true;
+  else delete savedBookings[id];
+  localStorage.setItem(BOOKING_KEY, JSON.stringify(savedBookings));
+  syncBookingUI();
+});
+document.addEventListener('click', e => {
+  const btn = e.target.closest('[data-booking-toggle]');
+  if (!btn) return;
+  const id = btn.dataset.bookingToggle;
+  if (savedBookings[id]) delete savedBookings[id];
+  else savedBookings[id] = true;
+  localStorage.setItem(BOOKING_KEY, JSON.stringify(savedBookings));
+  syncBookingUI();
 });
 
 const ckGrid = document.getElementById('checklist-grid');
@@ -812,6 +887,7 @@ function renderToday() {
   const dm = DAY_META[selectedDay];
   const live = TRIP_DAY === selectedDay;
   const hotel = bookedHotel(g.hotelDay);
+  document.getElementById('today-focus').innerHTML = renderDayFocusHtml(g);
   document.getElementById('today-route-map').innerHTML = dailyMapFigure(g);
 
   todayEls.strip.innerHTML = DAILY_GUIDES.map(d => {

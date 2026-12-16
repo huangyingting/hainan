@@ -52,6 +52,7 @@
           <span class="card-title">今天怎么安排</span>
           <span class="pill" id="today-sun"></span>
         </div>
+        <div id="today-focus"></div>
         <div class="day-overview">
           <div id="today-route-map"></div>
           <div>
@@ -125,14 +126,14 @@
     <div class="container">
       <div class="hero-banner">
         <div class="hero-kicker">HAINAN EAST COAST · 15 DAYS</div>
-        <h2>十五日慢游：1月15日海口留白，16日计划返程</h2>
-        <p>每日仅排一处核心景点，下午早入住、不赶夜路。一月海南日落约 <strong>18:05—18:15</strong>，南海博物馆排在 1 月 12 日周二，通常开放，具体以馆方公告为准。</p>
-        <p>从 1 月 2 日起算，1 月 16 日是第 15 天。若火车票是 <strong>1 月 15 日</strong>，则海口只住两晚，1 月 14 日改为机动，不订景点；15 日直接还车乘火车。</p>
+        <h2>十五日慢游：Day 10 石梅湾暖海留白，16日计划返程</h2>
+        <p>每日明确一处核心重点、累了可跳过项，下午早入住、不赶夜路。一月海南日落约 <strong>18:05—18:15</strong>；Day 10（1月11日周一）在暖和的石梅湾休整，避开周一闭馆，<strong>疍家博物馆（周五）、南海博物馆（周三）、海南省博（周五）</strong>全部正常开馆。</p>
+        <p>从 1 月 2 日起算，1 月 16 日是第 15 天。若火车票是 <strong>1 月 15 日</strong>（14 天），直接取消 Day 10 石梅湾机动日、石梅湾改住两晚即可，海口 2 晚行程不受影响。</p>
         <div class="stat-row">
           <span class="stat-chip">三亚进 · 海口出</span>
-          <span class="stat-chip">五处顺路日落</span>
-          <span class="stat-chip">每日雨天备选</span>
-          <span class="stat-chip">含餐食与干粮提示</span>
+          <span class="stat-chip">Day 3 西岛主线</span>
+          <span class="stat-chip">Day 10 石梅湾留白</span>
+          <span class="stat-chip">每日重点与预约提醒</span>
         </div>
       </div>
       <div class="day-jump-bar" id="day-jump-bar"></div>
@@ -180,7 +181,7 @@
         <div class="hero-kicker">TRIP BUDGET</div>
         <h2>费用预算明细</h2>
         <p>按四人、两间房、租车 2,000 元（三亚取车、海口站还车）、无异地还车费测算，不含去程机票及海口站返程火车票。预算及酒店价格为历史参考，每晚两档备选酒店已直接放进「今天」与「每日行程」对应天数中，查看路线时即可核对房态与标记已订。</p>
-        <p>海口酒店按 1 月 13 日入住、16 日退房查价。日期是规划假设，不会更改订单；先核对火车票及还车日期、延租报价，再决定是否订第三晚。</p>
+        <p>石梅湾酒店按 1 月 9 日入住、12 日退房（连住 3 晚含 Day 10 机动日）查价，海口酒店按 1 月 14 日入住、16 日退房（2 晚）查价。若火车票为 1 月 15 日，取消石梅湾第 3 晚即可；下单前请核对订单日期与延租报价。</p>
       </div>
 
       <div class="card">
@@ -242,6 +243,15 @@
         <div id="hospital-list"></div>
       </div>
 
+      <div class="card" id="booking-checklist-card">
+        <div class="card-head">
+          <span class="card-title">景点实名预约与提前购票总清单（点击打勾，自动保存）</span>
+          <span class="pill" id="booking-progress-pill">0 / 9 已处理</span>
+        </div>
+        <div class="loc-line">全线仅需关注以下 9 项（含备选）；在「今天」或「每日行程」点击预约标签也会同步更新，其余景点免预约。</div>
+        <div id="booking-list"></div>
+      </div>
+
       <div class="card">
         <div class="card-head">
           <span class="card-title">行前打包清单（点击打勾，自动保存）</span>
@@ -255,7 +265,7 @@
           <div class="card-head"><span class="card-title">自驾三次主力超市补给</span></div>
           <div class="timeline-item"><span class="tl-tag">第 1 次</span><div class="tl-body"><strong>Day 1 崖州招商花园里商超</strong>（大车库好停）：买整箱矿泉水、常温奶、面包、水果、纸巾；市区可补逛<strong>三亚旺豪超市</strong>。</div></div>
           <div class="timeline-item"><span class="tl-tag">第 2 次</span><div class="tl-body"><strong>Day 6 陵水英州农贸市场 &amp; 雅都荟</strong>：补水买水果；<strong>Day 9</strong> 游兴隆时顺手买咖啡。</div></div>
-          <div class="timeline-item"><span class="tl-tag">第 3 次</span><div class="tl-body"><strong>Day 11 文昌旺佳旺</strong>、<strong>Day 12 海口大润发/旺佳旺</strong>：一次买齐返程手信（椰子糖、咖啡、白胡椒）。</div></div>
+          <div class="timeline-item"><span class="tl-tag">第 3 次</span><div class="tl-body"><strong>Day 12 文昌旺佳旺</strong>、<strong>Day 13 海口大润发/旺佳旺</strong>：一次买齐返程手信（椰子糖、咖啡、白胡椒）。</div></div>
         </div>
         <div class="card">
           <div class="card-head"><span class="card-title">带长辈自驾核心提醒</span></div>
@@ -280,7 +290,7 @@
 <div id="more-sheet" role="dialog" aria-label="更多">
   <div class="sheet">
     <div class="sheet-handle"></div>
-    <button class="sheet-item" data-go="checklist"><svg class="ico-svg" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>应急电话与医院<small>120 / 110 / 沿线急诊 · 行前打包清单</small></span></button>
+    <button class="sheet-item" data-go="checklist"><svg class="ico-svg" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>应急、预约与清单<small>120 / 沿线急诊 · 景点预约打勾 · 行前打包</small></span></button>
     <button class="sheet-item" data-go="budget"><svg class="ico-svg" viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-7h6v7"/></svg><span>费用预算<small>13—15 天费用明细与档位对比</small></span></button>
     <button class="sheet-item" data-go="elder"><svg class="ico-svg" viewBox="0 0 24 24"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg><span id="sheet-elder-label">切换大字<small>字号放大，方便长辈看</small></span></button>
   </div>

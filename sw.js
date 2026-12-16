@@ -1,4 +1,4 @@
-const VERSION = 'hainan-trip-v14-daily-hotels';
+const VERSION = 'hainan-trip-v15-focus-bookings-shimei-buffer';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './assets/css/styles.css', './assets/js/trip-data.js', './assets/js/app.js',
