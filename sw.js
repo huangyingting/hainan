@@ -1,4 +1,4 @@
-const VERSION = 'hainan-trip-v21-gba-updates';
+const VERSION = 'hainan-trip-v22-gba-budget-hotels';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './assets/css/styles.css', './assets/js/trip-data.js', './assets/js/app.js',
