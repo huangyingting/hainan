@@ -471,7 +471,7 @@ function dailyMapFigure(g) {
   const label = g.day === 10 ? '机动日住宿片区图' : '当日路线图';
   const note = g.day === 10 ? '仅示石梅湾住宿片区，不是酒店定位。今天不设固定路线。'
     : g.day === 14 ? '上午在 A 火山口和 B 市区文化线之间择一；傍晚回骑楼片区。'
-    : g.day === 20 ? '7座车停珠海酒店车库，轻装走横琴口岸往返澳门，未满21岁勿入娱乐场。'
+    : g.day === 20 ? '7座车停珠海酒店车库，首推走拱北口岸过关乘免费发财车串联半岛与氹仔（住横琴可走横琴口岸），未满21岁勿入娱乐场。'
     : '数字表示游览顺序，字母是备选，住宿仅标片区。线路按路网估算，开车请用当天的停车场导航。';
   const stops = routeStops(g.day);
   return `<figure class="daily-map" data-route="${g.day}">
@@ -536,8 +536,8 @@ const STAY_LABELS = {
   12: "1/13—1/14（1晚）· 文昌市区", 13: "1/14—1/16（2晚）· 海口市区",
   16: "1/17—1/18（1晚）· 广州番禺万博（6人3间房）",
   17: "1/18—1/19（1晚）· 开平赤坎华侨古镇（6人3间房）",
-  18: "1/19—1/22（3晚）· 珠海横琴 / 拱北情侣路（6人3间房）",
-  21: "1/22—1/25（3晚）· 广州珠江新城 / 天河CBD（6人3间房）"
+  18: "1/19—1/22（3晚）· 珠海拱北情侣路（首推）/ 横琴（6人3间房）",
+  21: "1/22—1/25（3晚）· 广州珠江新城 / 五羊邨（6人3间房）"
 };
 
 function renderHotelTiersHtml(hd) {
@@ -605,7 +605,7 @@ DAILY_GUIDES.forEach(g => {
     sep.innerHTML = `
       <div class="hero-kicker">PHASE 2 · DAY 16 — DAY 24 · 广佛开平珠澳 9 天大环线</div>
       <h2>第二段 · 6人合体大湾区独占体验（0 异地还车费 · 不与上海雷同）</h2>
-      <p>白云机场同店取还粤 A 7 座 MPV，全程<strong>番禺会友 → 顺德美食 → 世界遗产开平碉楼 &amp; 赤坎打铁花 → 珠海太空中心 &amp; 港珠澳大桥 → 澳门 1 日轻装 → 广州南越王真墓 / 陈家祠 / 白鹅潭非遗馆 / 珠江夜游 → 佛山高桩醒狮</strong>，最后 6 人从白云机场同飞上海。</p>
+      <p>白云机场同店取还粤 A 7 座 MPV，全程<strong>番禺会友 → 顺德美食 → 世界遗产开平碉楼 &amp; 赤坎打铁花 → 珠海太空中心 &amp; 港珠澳大桥 → 澳门发财车 1 日精华 → 广州广东科学中心 / 南越王真墓 / 陈家祠 / 白鹅潭非遗馆 / 珠江夜游 → 佛山高桩醒狮</strong>，最后 6 人从白云机场同飞上海。</p>
     `;
     itinEl.appendChild(sep);
   }
@@ -1074,7 +1074,7 @@ function renderToday() {
       ? `${pickedHtml}<details class="hotel-more"><summary>查看或更换其他备选酒店（${label}）</summary><div style="margin-top:10px;">${tiersHtml}</div></details>`
       : isContinue
         ? `<div class="hotel-note">今天继续住 <strong>Day ${hd}</strong> 同一酒店，不换住处。尚未标记已订酒店时，可在下方展开挑选。</div><details class="hotel-more"><summary>展开 ${label} 两档备选酒店</summary><div style="margin-top:10px;">${tiersHtml}</div></details>`
-        : `<div class="hotel-note">历史参考价，出发前请核对两间房房态、取消条款与停车政策；订好后点「订了这家」即可一键回酒店。</div>${tiersHtml}`;
+        : `<div class="hotel-note">${hd >= 16 ? '大湾区段为 6 人（3 间房），历史参考价，出发前请核对实时房态、取消条款与 7 座 MPV 停车及限高；订好后点「订了这家」即可一键回酒店。' : '历史参考价，出发前请核对两间房房态、取消条款与停车政策；订好后点「订了这家」即可一键回酒店。'}</div>${tiersHtml}`;
     todayEls.hotelCard.innerHTML = `
       <div class="card-head">
         <div>

@@ -1,4 +1,4 @@
-const VERSION = 'hainan-trip-v20-map-controls';
+const VERSION = 'hainan-trip-v21-gba-updates';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './assets/css/styles.css', './assets/js/trip-data.js', './assets/js/app.js',
