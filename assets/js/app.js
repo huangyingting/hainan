@@ -358,7 +358,8 @@ function renderMap(focusPoint) {
   const filtered = POINTS.filter(p => (currentType === 'ALL' || p.type === currentType) &&
     (!guide || p.day === guide.day || sharedStops.has(p.id) || p.id === focusPoint?.id ||
       (!isNoHotelDay(guide) && p.type.endsWith('档酒店') && p.day === guide.hotelDay)));
-  const routePts = (guide ? guide.spots : POINTS).filter(p => ['机场', '取车点', '还车点', '景点'].includes(p.type));
+  const routePts = (guide ? guide.spots : POINTS).filter(p =>
+    ['机场', '取车点', '还车点', '景点'].includes(p.type) && !(guide?.day === 15 && p.id === 105));
   if (routePts.length >= 2 && (currentType === 'ALL' || currentType === '景点')) {
     L.polyline(routePts.map(p => [p.lat, p.lng]), { color: '#1c5550', weight: 3, opacity: 0.55, dashArray: '6, 6' }).addTo(routeLayer);
   }
@@ -471,6 +472,8 @@ function dailyMapFigure(g) {
   const label = g.day === 10 ? '机动日住宿片区图' : '当日路线图';
   const note = g.day === 10 ? '仅示石梅湾住宿片区，不是酒店定位。今天不设固定路线。'
     : g.day === 14 ? '上午在 A 火山口和 B 市区文化线之间择一；傍晚回骑楼片区。'
+    : g.day === 15 ? '示意图只表示地点顺序；「火」是同日火车组的还车行程，不是备选。请使用当天导航。'
+    : [16, 17].includes(g.day) ? '示意图只表示地点顺序，不代表方位、距离或道路；请使用当天导航。'
     : g.day === 20 ? '7座车停珠海酒店车库，首推走拱北口岸过关乘免费发财车串联半岛与氹仔（住横琴可走横琴口岸），未满21岁勿入娱乐场。'
     : '数字表示游览顺序，字母是备选，住宿仅标片区。线路按路网估算，开车请用当天的停车场导航。';
   const stops = routeStops(g.day);
@@ -534,6 +537,7 @@ const STAY_LABELS = {
   5: "1/6—1/7（1晚）· 海棠湾", 6: "1/7—1/8（1晚）· 陵水清水湾", 7: "1/8—1/9（1晚）· 陵水香水湾",
   8: "1/9—1/12（3晚）· 万宁石梅湾（含Day 10机动）", 11: "1/12—1/13（1晚）· 琼海博鳌",
   12: "1/13—1/14（1晚）· 文昌市区", 13: "1/14—1/16（2晚）· 海口市区",
+  15: "1/16—1/17（1晚）· 广州白云站附近（房数按实际人数）",
   16: "1/17—1/18（1晚）· 广州番禺万博（6人3间房）",
   17: "1/18—1/19（1晚）· 开平赤坎华侨古镇（6人3间房）",
   18: "1/19—1/22（3晚）· 珠海拱北情侣路（首推）/ 横琴（6人3间房）",
@@ -546,7 +550,7 @@ function renderHotelTiersHtml(hd) {
   const renderTier = arr => arr.map(h => `
     <div class="hotel-item">
       <div class="hotel-item-name">${h.name}</div>
-      <div class="hotel-item-meta">历史参考 ${h.price} · ${h.rating} · 停车政策待确认</div>
+      <div class="hotel-item-meta">${hd === 15 ? '价格和房态以预订页面为准' : `历史参考 ${h.price} · ${h.rating}`} · 停车政策待确认</div>
       <div class="hotel-item-actions">
         <a class="chip-link" href="${h.ctrip_url}" target="_blank" rel="noopener">携程查实时房态</a>
         ${mapPairHtml(parseNavTarget(h.amap_nav_url, { lat: h.lat, lng: h.lng, name: h.name }), { baiduLabel: '百度导航', amapLabel: '高德导航' })}
@@ -554,6 +558,12 @@ function renderHotelTiersHtml(hd) {
       </div>
     </div>
   `).join('') || '<div class="hotel-item-meta">—</div>';
+  if (hd === 15) {
+    return `<div class="hotel-tiers"><div class="hotel-tier upgrade">
+      <div class="hotel-tier-head">白云站附近候选 · 房价以预订页面为准</div>
+      ${renderTier([...t1, ...t2])}
+    </div></div>`;
+  }
   return `
     <div class="hotel-tiers">
       <div class="hotel-tier">
@@ -572,7 +582,9 @@ function renderItineraryHotelsHtml(g) {
   const hd = g.hotelDay;
   if (g.day === hd) {
     const label = STAY_LABELS[hd] || g.stay;
-    const extraNote = hd === 8
+    const extraNote = hd === 15
+      ? '请核对 1/16 入住日期、实际人数、房价、停车与限高；火车及航班以票面和实时信息为准。'
+      : hd === 8
       ? '价格为历史参考，请按 1/9 入住、1/12 退房（3晚）核对两间房房态及停车政策；若 1/15 返程则取消 Day 10 机动、只订 2 晚。'
       : hd >= 16
         ? '大湾区段为 6 人（3 间房），价格为历史参考；出发前请核对实时房态与 7 座 MPV 免费停车及限高。'
@@ -581,7 +593,7 @@ function renderItineraryHotelsHtml(g) {
       <div class="hotel-section" id="hotel-card-${hd}">
         <div class="hotel-section-head">
           <span class="hotel-section-title">当晚住宿建议 · ${label}</span>
-          <span class="pill">两档备选 · 可点「订了这家」标记</span>
+          <span class="pill">${hd === 15 ? '候选酒店' : '两档备选'} · 可点「订了这家」标记</span>
         </div>
         <div class="hotel-note">${extraNote}</div>
         ${renderHotelTiersHtml(hd)}
@@ -604,8 +616,8 @@ DAILY_GUIDES.forEach(g => {
     sep.style.margin = '26px 0 18px';
     sep.innerHTML = `
       <div class="hero-kicker">PHASE 2 · DAY 16 — DAY 24 · 广佛开平珠澳 9 天大环线</div>
-      <h2>第二段 · 6人合体大湾区独占体验（0 异地还车费 · 不与上海雷同）</h2>
-      <p>白云机场同店取还粤 A 7 座 MPV，全程<strong>番禺会友 → 顺德美食 → 世界遗产开平碉楼 &amp; 赤坎打铁花 → 珠海太空中心 &amp; 港珠澳大桥 → 澳门发财车 1 日精华 → 广州广东科学中心 / 南越王真墓 / 陈家祠 / 白鹅潭非遗馆 / 珠江夜游 → 佛山高桩醒狮</strong>，最后 6 人从白云机场同飞上海。</p>
+      <h2>第二段 · 6人合体大湾区体验</h2>
+      <p>1月16日晚已在白云站接站并就近住宿；1月17日前往番禺休整、会友，再前往<strong>顺德 → 开平 → 珠海 → 澳门 → 广州 → 佛山</strong>。机场取还条件和费用以订单为准。</p>
     `;
     itinEl.appendChild(sep);
   }
@@ -1015,12 +1027,12 @@ function renderToday() {
   } else msg = '行程已结束';
   todayEls.status.innerHTML = `<span>${msg}</span>${back}`;
 
-  const stayLabel = selectedDay === TRIP_DAYS ? '返沪' : (selectedDay === 15 ? '转场火车' : '今晚住');
+  const stayLabel = selectedDay === TRIP_DAYS ? '返沪' : '今晚住';
   const stayValue = selectedDay === TRIP_DAYS
     ? '白云机场同店还车、6人同飞上海'
-    : (selectedDay === 15 ? '海口站还车、晚班卧铺赴广州白云站' : (hotel ? hotel.name : g.stay));
+    : (hotel ? hotel.name : g.stay);
   todayEls.hero.innerHTML = `
-    <div class="hero-kicker"><b>DAY ${String(g.day).padStart(2, '0')} / ${TRIP_DAYS}</b>${g.date} · ${g.day >= 16 ? '大湾区 · 6人' : '海南东线 · 4人'}</div>
+    <div class="hero-kicker"><b>DAY ${String(g.day).padStart(2, '0')} / ${TRIP_DAYS}</b>${g.date} · ${g.day === 15 ? '海南返程 · 广州会合' : g.day >= 16 ? '大湾区 · 6人' : '海南东线 · 4人'}</div>
     <h2>${dm.title.replaceAll('—', ' · ')}</h2>
     <p>${g.route}</p>
     <div class="today-facts">
@@ -1029,7 +1041,7 @@ function renderToday() {
     </div>`;
 
   const sunTime = (g.sunset.match(/(\d{1,2}):(\d{2})/) || []);
-  const showSun = sunTime[1] && +sunTime[1] >= 17;
+  const showSun = g.sunset.includes('日落') && sunTime[1] && +sunTime[1] >= 17;
   todayEls.sun.style.display = showSun ? '' : 'none';
   todayEls.sun.innerHTML = showSun ? `${tsvg('sunset')} 日落约 ${sunTime[0]}` : '';
 
@@ -1062,7 +1074,7 @@ function renderToday() {
     const pickedHtml = hotel ? `
       <div class="hotel-picked-box">
         <div class="hotel-item-name">✓ 已标记入住：${hotel.name}</div>
-        <div class="hotel-item-meta">${hotel.addr} · 历史参考 ${hotel.price}</div>
+        <div class="hotel-item-meta">${hotel.addr} · ${hd === 15 ? '房价以预订页面为准' : `历史参考 ${hotel.price}`}</div>
         <div class="hotel-item-actions">
           <a class="chip-link" href="${hotel.ctrip_url}" target="_blank" rel="noopener">携程详情</a>
           ${mapPairHtml(parseNavTarget(hotel.amap_nav_url, { lat: hotel.lat, lng: hotel.lng, name: hotel.name }), { baiduLabel: '百度回酒店', amapLabel: '高德回酒店' })}
@@ -1074,13 +1086,13 @@ function renderToday() {
       ? `${pickedHtml}<details class="hotel-more"><summary>查看或更换其他备选酒店（${label}）</summary><div style="margin-top:10px;">${tiersHtml}</div></details>`
       : isContinue
         ? `<div class="hotel-note">今天继续住 <strong>Day ${hd}</strong> 同一酒店，不换住处。尚未标记已订酒店时，可在下方展开挑选。</div><details class="hotel-more"><summary>展开 ${label} 两档备选酒店</summary><div style="margin-top:10px;">${tiersHtml}</div></details>`
-        : `<div class="hotel-note">${hd >= 16 ? '大湾区段为 6 人（3 间房），历史参考价，出发前请核对实时房态、取消条款与 7 座 MPV 停车及限高；订好后点「订了这家」即可一键回酒店。' : '历史参考价，出发前请核对两间房房态、取消条款与停车政策；订好后点「订了这家」即可一键回酒店。'}</div>${tiersHtml}`;
+        : `<div class="hotel-note">${hd === 15 ? '请核对 1/16 入住日期、实际人数、房价、停车及限高；航班与车票以订单为准。' : hd >= 16 ? '大湾区段为 6 人（3 间房），历史参考价，出发前请核对实时房态、取消条款与 7 座 MPV 停车及限高；订好后点「订了这家」即可一键回酒店。' : '历史参考价，出发前请核对两间房房态、取消条款与停车政策；订好后点「订了这家」即可一键回酒店。'}</div>${tiersHtml}`;
     todayEls.hotelCard.innerHTML = `
       <div class="card-head">
         <div>
           <span class="card-title">${isContinue ? `今晚续住 · ${label}` : `今晚住宿建议 · ${label}`}</span>
         </div>
-        <span class="pill">${isContinue ? `与 Day ${hd} 同酒店` : '两档备选'}</span>
+        <span class="pill">${isContinue ? `与 Day ${hd} 同酒店` : hd === 15 ? '候选酒店' : '两档备选'}</span>
       </div>
       ${bodyHtml}`;
     refreshPickButtons();
