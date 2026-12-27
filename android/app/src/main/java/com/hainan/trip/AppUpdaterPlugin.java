@@ -223,7 +223,7 @@ public class AppUpdaterPlugin extends Plugin {
             JSObject ret = new JSObject();
             ret.put("status", status);
             call.resolve(ret);
-        } catch (ActivityNotFoundException | SecurityException e) {
+        } catch (IOException | ActivityNotFoundException | SecurityException e) {
             call.reject("无法启动系统安装界面：" + e.getMessage(), e);
         }
     }
