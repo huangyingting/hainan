@@ -1,4 +1,4 @@
-const VERSION = 'hainan-trip-v25-android-map';
+const VERSION = 'hainan-trip-v26-gba-redesign';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './assets/css/styles.css', './assets/js/trip-data.js', './assets/js/app.js',
