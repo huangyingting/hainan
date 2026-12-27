@@ -1,7 +1,7 @@
-const VERSION = 'hainan-trip-v26-gba-redesign';
+const VERSION = 'hainan-trip-v27-android-updater';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
-  './assets/css/styles.css', './assets/js/trip-data.js', './assets/js/app.js',
+  './assets/css/styles.css', './assets/js/trip-data.js', './assets/js/app.js', './assets/js/app-updater.js',
   './assets/images/coast.svg', './assets/js/route-stops.js', './assets/js/route-map.js',
   './assets/icons/icon.svg', './assets/icons/icon-192.png', './assets/icons/icon-512.png',
   './assets/vendor/leaflet/leaflet.js', './assets/vendor/leaflet/leaflet.css',
