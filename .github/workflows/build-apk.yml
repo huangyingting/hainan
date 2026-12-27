@@ -57,16 +57,48 @@ jobs:
       - name: Sync web assets to Android
         run: npm run cap:sync
 
-      - name: Build Debug APK
+      - name: Decode release signing keystore
+        id: sign
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            KEYSTORE_PATH="${RUNNER_TEMP}/release.p12"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=${KEYSTORE_PATH}" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Android APK
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ steps.sign.outputs.keystore_path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x android/gradlew
           cd android
-          ./gradlew assembleDebug --no-daemon -PversionCode=${{ github.run_number }} -PversionName=${{ steps.ver.outputs.version }}
+          if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
+            ./gradlew assembleRelease --no-daemon -PversionCode=${{ github.run_number }} -PversionName=${{ steps.ver.outputs.version }}
+            APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+            "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk
+          else
+            ./gradlew assembleDebug --no-daemon -PversionCode=${{ github.run_number }} -PversionName=${{ steps.ver.outputs.version }}
+          fi
 
       - name: Stage APK artifact
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/${{ steps.ver.outputs.apk_name }}"
+          if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk "dist/${{ steps.ver.outputs.apk_name }}"
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk "dist/${{ steps.ver.outputs.apk_name }}"
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -81,10 +113,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.ver.outputs.tag }}
           APK_PATH: dist/${{ steps.ver.outputs.apk_name }}
+          IS_SIGNED: ${{ steps.sign.outputs.signed }}
         run: |
+          if [ "$IS_SIGNED" != "true" ]; then
+            echo "Refusing to publish an unsigned release APK; check ANDROID_KEYSTORE_* secrets." >&2
+            exit 1
+          fi
           NOTES=$(cat <<EOF
           - **网页版（GitHub Pages）**：https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
-          - **安卓安装包（APK）**：直接下载下方附件 \`${{ steps.ver.outputs.apk_name }}\` 安装，无需解压；内置全部 24 天行程与离线路线图，支持直接覆盖升级。
+          - **安卓安装包（APK）**：直接下载下方附件 \`${{ steps.ver.outputs.apk_name }}\` 安装，无需解压；采用固定正式签名，支持 App 内一键自动检查更新与覆盖升级，以及行程数据在线热更新。
+          - **首次升级提醒**：若手机此前装过旧的调试版（v1.0.14 及更早），请先卸载旧版后再安装本正式签名版，之后即可长期免卸载自动覆盖更新。
           EOF
           )
           if gh release view "$TAG" >/dev/null 2>&1; then

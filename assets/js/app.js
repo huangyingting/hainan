@@ -188,6 +188,7 @@ moreSheet.addEventListener('click', e => {
   const item = e.target.closest('.sheet-item');
   if (item) {
     if (item.dataset.go === 'elder') setElder(!document.body.classList.contains('elder-mode'));
+    else if (item.dataset.go === 'update') window.openUpdateDialog?.();
     else switchTab(item.dataset.go);
   }
   if (item || e.target === moreSheet) moreSheet.classList.remove('open');
@@ -1389,8 +1390,10 @@ if (navigator.permissions && window.isSecureContext) {
   navigator.permissions.query({ name: 'geolocation' }).then(r => { if (r.state === 'granted') locate(true); }).catch(() => {});
 }
 if (IS_NATIVE_APP) {
-  document.getElementById('offline-map-status').textContent = 'App 安装包已内置全部每日路线图和景区导览图，无网也可直接查看；高德互动底图与外链导航仍需联网。';
+  document.getElementById('offline-map-status').textContent = 'App 安装包已内置全部每日路线图和景区导览图，联网时支持在线热更新最新行程与图片；高德互动底图与外链导航仍需联网。';
   window.Capacitor?.Plugins?.App?.addListener('backButton', () => {
+    const updateDialog = document.getElementById('update-dialog');
+    if (updateDialog?.open) { updateDialog.close(); return; }
     if (stopSheet?.open) { stopSheet.close(); return; }
     if (typeof routeView !== 'undefined' && routeView?.open) { closeRouteView(); return; }
     if (moreSheet?.classList.contains('open')) { moreSheet.classList.remove('open'); return; }

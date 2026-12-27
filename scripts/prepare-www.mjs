@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeContentManifest } from './generate-content-manifest.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(rootDir, 'www');
@@ -26,4 +27,5 @@ for (const entry of entries) {
   fs.cpSync(src, dest, { recursive: true });
 }
 
-console.log(`Prepared web assets in ${path.relative(rootDir, outDir)}/`);
+const manifest = writeContentManifest(rootDir, path.join(outDir, 'content-manifest.json'));
+console.log(`Prepared web assets in ${path.relative(rootDir, outDir)}/ (content v${manifest.version})`);
