@@ -121,6 +121,19 @@ document.addEventListener('click', e => {
   e.preventDefault();
   const appUrl = link.dataset.appScheme;
   const webUrl = link.dataset.webFallback || link.href;
+  if (IS_NATIVE_APP && window.Capacitor.getPlatform() === 'android') {
+    const launcher = window.Capacitor.Plugins?.MapLauncher;
+    if (!launcher) {
+      console.error('地图启动插件不可用');
+      alert('无法打开地图，请更新至最新版本的 App。');
+      return;
+    }
+    launcher.open({ appUrl, webUrl }).catch(error => {
+      console.error('无法打开地图', error);
+      alert('无法打开地图，请检查地图 App 或浏览器是否可用。');
+    });
+    return;
+  }
   let handled = false;
   const cleanup = () => {
     handled = true;
