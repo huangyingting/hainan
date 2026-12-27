@@ -486,7 +486,7 @@ function dailyMapFigure(g) {
   const note = g.day === 10 ? '仅示石梅湾住宿片区，不是酒店定位。今天不设固定路线。'
     : g.day === 14 ? '上午在 A 火山口和 B 市区文化线之间择一；傍晚回骑楼片区。'
     : g.day === 15 ? '示意图只表示地点顺序；「火」是同日火车组的还车行程，不是备选。请使用当天导航。'
-    : [16, 17].includes(g.day) ? '示意图只表示地点顺序，不代表方位、距离或道路；请使用当天导航。'
+    : [16, 17, 18, 19, 21, 22, 23].includes(g.day) ? '示意图只表示地点顺序与备选项，不代表方位、距离或道路；请使用当天导航。'
     : g.day === 20 ? '7座车停珠海酒店车库，首推走拱北口岸过关乘免费发财车串联半岛与氹仔（住横琴可走横琴口岸），未满21岁勿入娱乐场。'
     : '数字表示游览顺序，字母是备选，住宿仅标片区。线路按路网估算，开车请用当天的停车场导航。';
   const stops = routeStops(g.day);
@@ -551,10 +551,11 @@ const STAY_LABELS = {
   8: "1/9—1/12（3晚）· 万宁石梅湾（含Day 10机动）", 11: "1/12—1/13（1晚）· 琼海博鳌",
   12: "1/13—1/14（1晚）· 文昌市区", 13: "1/14—1/16（2晚）· 海口市区",
   15: "1/16—1/17（1晚）· 广州白云站附近（房数按实际人数）",
-  16: "1/17—1/18（1晚）· 广州番禺万博（6人3间房）",
+  16: "1/17—1/18（1晚）· 佛山顺德大良（清晖园片区 · 6人3间房）",
   17: "1/18—1/19（1晚）· 开平赤坎华侨古镇（6人3间房）",
-  18: "1/19—1/22（3晚）· 珠海拱北情侣路（首推）/ 横琴（6人3间房）",
-  21: "1/22—1/25（3晚）· 广州珠江新城 / 五羊邨（6人3间房）"
+  18: "1/19—1/20（1晚）· 珠海斗门御温泉片区（泡汤+庙会 · 6人3间房）",
+  19: "1/20—1/22（2晚）· 珠海拱北情侣路（首推）/ 横琴（6人3间房）",
+  21: "1/22—1/25（3晚）· 广州珠江新城 / 客村（6人3间房）"
 };
 
 function renderHotelTiersHtml(hd) {
@@ -563,7 +564,7 @@ function renderHotelTiersHtml(hd) {
   const renderTier = arr => arr.map(h => `
     <div class="hotel-item">
       <div class="hotel-item-name">${h.name}</div>
-      <div class="hotel-item-meta">${hd === 15 ? '价格和房态以预订页面为准' : `历史参考 ${h.price} · ${h.rating}`} · 停车政策待确认</div>
+      <div class="hotel-item-meta">${hd === 15 ? '价格和房态以预订页面为准' : (h.price && h.price.includes('以实时预订为准') ? `${h.price} · ${h.rating}` : `历史参考 ${h.price} · ${h.rating}`)} · 停车政策待确认</div>
       <div class="hotel-item-actions">
         <a class="chip-link" href="${h.ctrip_url}" target="_blank" rel="noopener">携程查实时房态</a>
         ${mapPairHtml(parseNavTarget(h.amap_nav_url, { lat: h.lat, lng: h.lng, name: h.name }), { baiduLabel: '百度导航', amapLabel: '高德导航' })}
@@ -577,14 +578,16 @@ function renderHotelTiersHtml(hd) {
       ${renderTier([...t1, ...t2])}
     </div></div>`;
   }
+  const tier1Head = hd === 18 ? '200—300 元周边高性价比档（住附近，单买温泉/庙会票）' : '200—300 元经济舒适档';
+  const tier2Head = hd === 18 ? '温泉度假村升级档（常含无限次温泉+大餐庙会，房价以预订页为准）' : '300—500 元品质升级档';
   return `
     <div class="hotel-tiers">
       <div class="hotel-tier">
-        <div class="hotel-tier-head">200—300 元经济舒适档</div>
+        <div class="hotel-tier-head">${tier1Head}</div>
         ${renderTier(t1)}
       </div>
       <div class="hotel-tier upgrade">
-        <div class="hotel-tier-head">300—500 元品质升级档</div>
+        <div class="hotel-tier-head">${tier2Head}</div>
         ${renderTier(t2)}
       </div>
     </div>`;
