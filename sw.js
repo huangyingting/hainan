@@ -1,4 +1,4 @@
-const VERSION = 'hainan-trip-v28-gba-budget';
+const VERSION = 'hainan-trip-v29-macau-shuttle-tour';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './assets/css/styles.css', './assets/js/trip-data.js', './assets/js/app.js', './assets/js/app-updater.js',
