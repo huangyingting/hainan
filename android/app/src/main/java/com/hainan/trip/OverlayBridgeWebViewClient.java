@@ -1,5 +1,6 @@
 package com.hainan.trip;
 
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.net.Uri;
 import android.webkit.WebResourceRequest;
@@ -17,19 +18,43 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Intercepts requests to hot-updated itinerary data and offline map images on the local app origin.
+ * Intercepts requests to hot-updated itinerary data and offline map images on the local app origin,
+ * and routes external web links to installed native Android apps before falling back to a browser.
  */
 public class OverlayBridgeWebViewClient extends BridgeWebViewClient {
+    private final Bridge appBridge;
     private final Context appContext;
     private final String appScheme;
     private final String appHost;
 
     public OverlayBridgeWebViewClient(Bridge bridge, Context context) {
         super(bridge);
+        this.appBridge = bridge;
         this.appContext = context.getApplicationContext();
         Uri appUri = Uri.parse(bridge.getAppUrl());
         this.appScheme = appUri.getScheme();
         this.appHost = appUri.getHost();
+    }
+
+    @Override
+    public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+        if (request != null && request.getUrl() != null) {
+            Uri url = request.getUrl();
+            String scheme = url.getScheme();
+            boolean isHttp = "https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme);
+            boolean isOwnOrigin = appScheme != null && appScheme.equalsIgnoreCase(scheme)
+                && appHost != null && appHost.equalsIgnoreCase(url.getHost());
+            if (isHttp && !isOwnOrigin) {
+                Context launchCtx = appBridge.getActivity() != null ? appBridge.getActivity() : appContext;
+                try {
+                    ExternalAppLauncher.openExternalUrl(launchCtx, url);
+                } catch (ActivityNotFoundException | SecurityException ignored) {
+                    // No app or browser available to handle URL.
+                }
+                return true;
+            }
+        }
+        return super.shouldOverrideUrlLoading(view, request);
     }
 
     @Override
