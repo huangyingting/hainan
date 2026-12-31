@@ -117,42 +117,66 @@ function mapPairHtml(target, opts = {}) {
 // 手机端优先拉起百度地图 / 高德地图 App；未安装或超时自动回落到网页版
 document.addEventListener('click', e => {
   const link = e.target.closest('a[data-app-scheme]');
-  if (!link || !IS_MOBILE || IS_WECHAT) return;
-  e.preventDefault();
-  const appUrl = link.dataset.appScheme;
-  const webUrl = link.dataset.webFallback || link.href;
-  if (IS_NATIVE_APP && window.Capacitor.getPlatform() === 'android') {
-    const launcher = window.Capacitor.Plugins?.MapLauncher;
-    if (!launcher) {
-      console.error('地图启动插件不可用');
-      alert('无法打开地图，请更新至最新版本的 App。');
+  if (link) {
+    if (!IS_MOBILE || IS_WECHAT) return;
+    e.preventDefault();
+    const appUrl = link.dataset.appScheme;
+    const webUrl = link.dataset.webFallback || link.href;
+    if (IS_NATIVE_APP && window.Capacitor.getPlatform() === 'android') {
+      const launcher = window.Capacitor.Plugins?.MapLauncher;
+      if (!launcher) {
+        console.error('地图启动插件不可用');
+        alert('无法打开地图，请更新至最新版本的 App。');
+        return;
+      }
+      launcher.open({ appUrl, webUrl }).catch(error => {
+        console.error('无法打开地图', error);
+        alert('无法打开地图，请检查地图 App 或浏览器是否可用。');
+      });
       return;
     }
-    launcher.open({ appUrl, webUrl }).catch(error => {
-      console.error('无法打开地图', error);
-      alert('无法打开地图，请检查地图 App 或浏览器是否可用。');
-    });
+    let handled = false;
+    const cleanup = () => {
+      handled = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', cleanup);
+      window.removeEventListener('blur', cleanup);
+    };
+    const onHide = () => { if (document.hidden || document.visibilityState === 'hidden') cleanup(); };
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', cleanup);
+    window.addEventListener('blur', cleanup);
+    const timer = setTimeout(() => {
+      if (!handled) {
+        cleanup();
+        window.location.href = webUrl;
+      }
+    }, 1400);
+    window.location.href = appUrl;
     return;
   }
-  let handled = false;
-  const cleanup = () => {
-    handled = true;
-    clearTimeout(timer);
-    document.removeEventListener('visibilitychange', onHide);
-    window.removeEventListener('pagehide', cleanup);
-    window.removeEventListener('blur', cleanup);
-  };
-  const onHide = () => { if (document.hidden || document.visibilityState === 'hidden') cleanup(); };
-  document.addEventListener('visibilitychange', onHide);
-  window.addEventListener('pagehide', cleanup);
-  window.addEventListener('blur', cleanup);
-  const timer = setTimeout(() => {
-    if (!handled) {
-      cleanup();
-      window.location.href = webUrl;
-    }
-  }, 1400);
-  window.location.href = appUrl;
+
+  // 安卓 App 内点击携程等外部链接时，优先通过原生插件唤起已安装的对应 App，未安装再回落浏览器
+  if (!IS_NATIVE_APP || window.Capacitor.getPlatform?.() !== 'android') return;
+  const extLink = e.target.closest('a[href]');
+  if (!extLink || extLink.hasAttribute('download')) return;
+  const rawHref = extLink.getAttribute('href') || '';
+  if (!/^https?:\/\//i.test(rawHref)) return;
+  let parsed;
+  try {
+    parsed = new URL(extLink.href);
+  } catch {
+    return;
+  }
+  if (parsed.origin === window.location?.origin) return;
+  const launcher = window.Capacitor.Plugins?.MapLauncher;
+  if (typeof launcher?.openExternal !== 'function') return;
+  e.preventDefault();
+  launcher.openExternal({ url: parsed.href }).catch(error => {
+    console.error('无法打开外部链接', error);
+    alert('无法打开该链接，请检查相关 App 或浏览器是否可用。');
+  });
 }, true);
 
 const elderBtn = document.getElementById('elder-btn');

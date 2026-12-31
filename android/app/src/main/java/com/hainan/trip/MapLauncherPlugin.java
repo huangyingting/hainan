@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.widget.Toast;
 
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -32,21 +33,45 @@ public class MapLauncherPlugin extends Plugin {
             return;
         }
 
-        try {
-            getActivity().startActivity(new Intent(Intent.ACTION_VIEW, appUri));
+        String preferredPkg = ExternalAppRouter.preferredPackageForScheme(scheme);
+        if (ExternalAppLauncher.tryStartUri(getActivity(), appUri, preferredPkg)) {
             call.resolve();
-        } catch (ActivityNotFoundException e) {
-            try {
-                getActivity().startActivity(new Intent(Intent.ACTION_VIEW, webUri));
-                getActivity().runOnUiThread(() ->
-                    Toast.makeText(getContext(), "未找到地图 App，已打开网页版", Toast.LENGTH_LONG).show()
-                );
-                call.resolve();
-            } catch (ActivityNotFoundException | SecurityException fallbackError) {
-                call.reject("Unable to open map website", fallbackError);
-            }
-        } catch (SecurityException e) {
-            call.reject("Unable to open map app", e);
+            return;
+        }
+
+        try {
+            getActivity().startActivity(new Intent(Intent.ACTION_VIEW, webUri));
+            getActivity().runOnUiThread(() ->
+                Toast.makeText(getContext(), "未找到地图 App，已打开网页版", Toast.LENGTH_LONG).show()
+            );
+            call.resolve();
+        } catch (ActivityNotFoundException | SecurityException fallbackError) {
+            call.reject("Unable to open map website", fallbackError);
+        }
+    }
+
+    @PluginMethod
+    public void openExternal(PluginCall call) {
+        String rawUrl = call.getString("url");
+        if (rawUrl == null || rawUrl.trim().isEmpty()) {
+            call.reject("Missing external URL");
+            return;
+        }
+
+        Uri webUri = Uri.parse(rawUrl.trim());
+        String scheme = webUri.getScheme();
+        if (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme)) {
+            call.reject("Only http/https external URLs are supported");
+            return;
+        }
+
+        try {
+            ExternalAppLauncher.Outcome outcome = ExternalAppLauncher.openExternalUrl(getActivity(), webUri);
+            JSObject ret = new JSObject();
+            ret.put("openedWith", outcome.name().toLowerCase(java.util.Locale.US));
+            call.resolve(ret);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            call.reject("Unable to open external link", e);
         }
     }
 }

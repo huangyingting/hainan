@@ -83,6 +83,7 @@ jobs:
         run: |
           chmod +x android/gradlew
           cd android
+          ./gradlew testDebugUnitTest --no-daemon
           if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
             ./gradlew assembleRelease --no-daemon -PversionCode=${{ github.run_number }} -PversionName=${{ steps.ver.outputs.version }}
             APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)

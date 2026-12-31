@@ -1,4 +1,4 @@
-const VERSION = 'hainan-trip-v29-macau-shuttle-tour';
+const VERSION = 'hainan-trip-v30-android-app-first';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './assets/css/styles.css', './assets/js/trip-data.js', './assets/js/app.js', './assets/js/app-updater.js',
